@@ -762,6 +762,13 @@ people and politics. The playbook's 75 s ad template does not drive the app.
   (`chatCost(..., searches)`, `WEB_SEARCH_USD` 0.01) and returns the cited pages; `sourcesText` closes the saved reply
   with them as links (`linkParts` shows http(s) links only), and the stream sends each query (`{t:"search"}`).
   tests/chatWeb.test.ts runs it against a local stand-in for the API.
+  Voice in the Chat (idea 78), free and in the browser, since the person uses only a Claude key (no OpenAI): "🎤 Dictar"
+  is the browser's SpeechRecognition (`src/lib/speech.ts` `startDictation`, es-AR, Chrome/Edge; the words join the draft
+  via `joinDictation`; no audio is saved; without it `NO_DICTATION` points to Windows + H / Mac dictation). "🔊 Escuchar"
+  on each reply and "Leer las respuestas en voz alta" read it with the computer's voices (`speak`, speechSynthesis):
+  `spokenText` (shared/speech.ts) keeps the prose only (code blocks become `CODE_SAID`, the «Fuentes:» list, addresses
+  and Markdown marks go), `speechChunks` cuts it by sentences, `spanishVoices`/`pickVoice` offer Spanish voices only
+  (Argentina, then Latin America, then Spain, natural voices first); voice and speed live in the chat prefs.
 - Filmed hooks (idea 77, `shared/adsFilmed.ts`): a Publicidad clip can be "Lo grabé yo (sin IA)" (`filmed` on
   `media.clip`, each `media.clips[]` slot and element clips; old clips have none). It is set on upload (`?filmed=1`, the
   bulk upload's "Son grabaciones mías (sin IA)") or later (`PATCH .../pieces/:id/media/clip/filmed`,

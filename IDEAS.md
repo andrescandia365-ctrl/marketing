@@ -4,6 +4,7 @@ Lista de ideas que fueron saliendo. Se construyen solo con "go"; cada título di
 Cada idea dice de dónde salió y qué falta saber antes de hacerla.
 
 ## Construido
+- **Voz en el Chat (28 Nov 2026, idea 78):** «🎤 Dictar» con el dictado del navegador y «🔊 Escuchar» / «Leer las respuestas en voz alta» con las voces de la computadora; gratis, sin clave de OpenAI.
 - **Hooks grabados por vos (28 Nov 2026, idea 77):** «Lo grabé yo (sin IA)» en cada clip de Publicidad y en la subida en lote; una pieza grabada sale sin «Imágenes ilustrativas», a pantalla completa y sin prompts de IA; «Lista para grabar» con lectura en pantalla grande.
 - **Búsqueda web en el Chat (28 Nov 2026, idea 76):** casilla «Buscar en la web» en el Chat; Claude busca cuando hace falta un dato actual y la respuesta termina con sus fuentes como links. ≈ US$ 0,01 por búsqueda, sumado al costo de la conversación.
 - **Generador de landings en el Chat (28 Nov 2026, idea 75):** tu Generador v8 de Mashogar como skill (con tu plantilla HTML tal cual), y en el Chat cada respuesta en HTML se puede ver como página (celular o compu) y bajar como .html.
@@ -522,6 +523,12 @@ las rutas locales (Modelos, marca desde la web) solo respondan a la app en esta 
   4. ¿Por cuál empezamos?
 - **Respuestas (4 Oct 2026):** 1, los dos (A y B); 2, A y B; 3, por toma. Falta el "go".
 - **Orden propuesto:** 40 (sin narrador) → 39 A y B (ElevenLabs) → 38 (sonido por toma) → 37 A y B (storyboard dibujado). Los tres primeros tocan la voz y el sonido, así que van juntos.
+
+### 78. Voz en el Chat (28 Nov 2026) — **Construido**
+- **De dónde salió:** querés usar el micrófono para hablarle al Chat y que te conteste en voz alta, solo con la clave de Claude (sin OpenAI). La API de Claude no escucha ni habla, así que va todo con lo que trae el navegador, gratis.
+- **🎤 Dictar:** al lado de «Adjuntar imagen». Hablás, ves lo que va entendiendo y lo que dijiste queda en el cuadro para corregir antes de mandar. Anda en Chrome y Edge (el navegador manda el audio a Google o Microsoft para pasarlo a texto; la app no guarda audio). Si tu navegador no lo trae, te dice cómo usar el dictado del sistema: Windows + H, o Fn dos veces en Mac.
+- **🔊 Escuchar:** en cada respuesta, y «Leer las respuestas en voz alta» para que lea sola cada respuesta nueva. Elegís la voz (solo voces en castellano, primero las de Argentina) y la velocidad. No lee los bloques de código ni los links: dice «Te dejé un bloque en la pantalla». En Edge hay voces naturales gratis, incluidas argentinas.
+- **No probado:** con micrófono y parlantes de verdad (acá no hay); se probó con un micrófono y voces de prueba.
 
 ### 77. Hooks grabados por vos (28 Nov 2026) — **Construido**
 - **De dónde salió:** vas a grabar los 50 hooks con el celular, sin IA, y preguntaste cómo sacar la marca de agua. Un video tuyo no tiene marca de agua; lo que sobraba era el aviso «Imágenes ilustrativas» y el trato de clip de IA.
