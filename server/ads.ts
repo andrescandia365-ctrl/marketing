@@ -191,12 +191,6 @@ export async function savePieceMedia(series: string, pieceId: string, kind: "ima
   return `media/${name}`;
 }
 
-// A piece's saved file, read (for "Lo grabé yo": the AI check reads the clip already on disk).
-export async function readPieceMedia(series: string, file: string): Promise<Buffer> {
-  const { path } = resolveFile(series, file);
-  return readFile(path);
-}
-
 export async function removePieceMedia(series: string, file: string) {
   const { path } = resolveFile(series, file);
   await rm(path, { force: true });

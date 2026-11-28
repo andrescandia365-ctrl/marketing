@@ -547,7 +547,7 @@ export function AdsStudio({ series, tools, imageProviders, videoModels, webModel
     else await putClip(piece, job.file, job.index === null ? undefined : job.index, undefined, Boolean(job.filmed));
   }
 
-  // "Lo grabé yo (sin IA)" on a clip already uploaded. The server refuses a file whose data says an AI made it.
+  // "Lo grabé yo (sin IA)" on a clip already uploaded.
   async function markFilmed(piece: Piece, filmed: boolean, index?: number) {
     try {
       const r = await adsApi.setFilmed(series.id, piece.id, { filmed, ...(index !== undefined && { index }) });

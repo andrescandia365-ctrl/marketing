@@ -1,9 +1,8 @@
-// "Lo grabé yo (sin IA)": when a piece counts as filmed, what the file check refuses, and the list of hooks to film.
+// "Lo grabé yo (sin IA)": when a piece counts as filmed, its notice and framing, and the list of hooks to film.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { AdsMediaSchema, type AdsMedia, type Hook } from "../shared/ads.ts";
-import { aiSourceIn, anyFilmed, pieceFilmed, recordingRows, recordingText } from "../shared/adsFilmed.ts";
-import { aiProvenance } from "../server/adsFilmed.ts";
+import { anyFilmed, pieceFilmed, recordingRows, recordingText } from "../shared/adsFilmed.ts";
 
 const clip = (filmed?: boolean) => ({ file: "x.mp4", name: "x.mp4", duration: 3, ...(filmed === undefined ? {} : { filmed }) });
 
@@ -24,16 +23,6 @@ test("a piece is filmed only when every clip its render plays is a filmed one", 
   // Old saved media has no mark and still loads.
   assert.equal(AdsMediaSchema.parse({ clip: clip() }).clip?.filmed, undefined);
   assert.equal(AdsMediaSchema.parse({ clip: clip(true) }).clip?.filmed, true);
-});
-
-test("the file check refuses the IPTC generative source types and lets a camera's own credentials through", () => {
-  const xmp = Buffer.from('<rdf:Description Iptc4xmpExt:DigitalSourceType="http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia"/>');
-  assert.equal(aiProvenance(Buffer.concat([Buffer.alloc(5000, 7), xmp, Buffer.alloc(5000, 9)])), "trainedAlgorithmicMedia");
-  const composite = Buffer.from("c2pa jumb digitalSourceType compositeWithTrainedAlgorithmicMedia");
-  assert.equal(aiProvenance(composite), "compositeWithTrainedAlgorithmicMedia");
-  const camera = Buffer.from("c2pa jumb http://cv.iptc.org/newscodes/digitalsourcetype/digitalCapture");
-  assert.equal(aiProvenance(camera), null);
-  assert.equal(aiSourceIn(() => -1), null);
 });
 
 const hook = (id: string, status: Hook["status"], text = `Línea ${id}`, seconds = 3): Hook =>

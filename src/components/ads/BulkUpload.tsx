@@ -33,7 +33,7 @@ export type BulkQueue = {
   note: string;
   setNote: (note: string) => void;
   stop: MutableRefObject<boolean>;
-  // "Son grabaciones mías (sin IA)": the videos of this upload are marked filmed (the server checks each file).
+  // "Son grabaciones mías (sin IA)": the videos of this upload are marked filmed (the person's word).
   filmed: boolean;
   setFilmed: (filmed: boolean) => void;
   busy: boolean;

@@ -1,28 +1,13 @@
 // "Lo grabé yo (sin IA)": a clip of a Publicidad piece the person filmed with a camera. Such a piece needs no Grok
-// prompt, carries no "Imágenes ilustrativas" notice and fills the screen. The mark is refused when the file itself says
-// an AI made it (IPTC digital source type in its C2PA or XMP metadata); nothing in the file is removed or changed.
+// prompt, carries no "Imágenes ilustrativas" notice and fills the screen. The mark is the person's word: the app does not
+// inspect the file, and never changes it.
 // "Lista para grabar": the hooks to film, in order, each with its line and the file name the bulk upload reads.
 import { grokSequence } from "./adsSequence.ts";
 import { slotName } from "./adsBulk.ts";
 import type { AdsMedia, Hook } from "./ads.ts";
 import { speakerDisclosure, type SpeakerSound } from "./adsSpeaker.ts";
 
-// IPTC "digital source type" values for media made by a generative model, as written by C2PA manifests and XMP
-// (Iptc4xmpExt:DigitalSourceType): fully generated, and a capture with generated parts. Long, so a match in compressed
-// video data by chance is practically impossible. A phone camera that signs its videos writes
-// "digitalCapture" instead, which is not on this list.
-export const AI_SOURCE_MARKERS = ["trainedAlgorithmicMedia", "compositeWithTrainedAlgorithmicMedia"] as const;
-
-export const FILMED_REFUSED =
-  "Este archivo dice en sus datos que lo hizo una IA, así que no se puede marcar como grabado por vos. Queda como clip de IA, con su aviso.";
-export const FILMED_NOTE =
-  "La app revisa los datos del archivo: si dicen que lo hizo una IA, no deja marcarlo. Las marcas invisibles (como SynthID) no se pueden leer: ahí vale tu palabra.";
-
-// Where the AI marker sits in the bytes, or null. `indexOf` is the buffer's own search (Buffer#indexOf on the server).
-export function aiSourceIn(search: (needle: string) => number): string | null {
-  for (const marker of AI_SOURCE_MARKERS) if (search(marker) >= 0) return marker;
-  return null;
-}
+export const FILMED_NOTE = "Marcalo solo si lo grabaste vos con una cámara: el video sale sin el aviso de IA.";
 
 type ClipLike = { filmed?: boolean } | null | undefined;
 

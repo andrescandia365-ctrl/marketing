@@ -4,7 +4,7 @@ Lista de ideas que fueron saliendo. Se construyen solo con "go"; cada título di
 Cada idea dice de dónde salió y qué falta saber antes de hacerla.
 
 ## Construido
-- **Hooks grabados por vos (28 Nov 2026, idea 77):** «Lo grabé yo (sin IA)» en cada clip de Publicidad y en la subida en lote; la app revisa los datos del archivo; una pieza grabada sale sin «Imágenes ilustrativas», a pantalla completa y sin prompts de IA; «Lista para grabar» con lectura en pantalla grande.
+- **Hooks grabados por vos (28 Nov 2026, idea 77):** «Lo grabé yo (sin IA)» en cada clip de Publicidad y en la subida en lote; una pieza grabada sale sin «Imágenes ilustrativas», a pantalla completa y sin prompts de IA; «Lista para grabar» con lectura en pantalla grande.
 - **Búsqueda web en el Chat (28 Nov 2026, idea 76):** casilla «Buscar en la web» en el Chat; Claude busca cuando hace falta un dato actual y la respuesta termina con sus fuentes como links. ≈ US$ 0,01 por búsqueda, sumado al costo de la conversación.
 - **Generador de landings en el Chat (28 Nov 2026, idea 75):** tu Generador v8 de Mashogar como skill (con tu plantilla HTML tal cual), y en el Chat cada respuesta en HTML se puede ver como página (celular o compu) y bajar como .html.
 - **Chat con Claude y skills (27 Nov 2026, idea 74):** sección Chat que habla con Claude por la API (sin plan Pro), con 11 skills (prompts de Nano Banana, GPT Image 2, Seedance y Omni, UGC, guiones virales, foto de referencia con otra persona y los tres prompts de Mashogar), «Al chat» desde cada toma y Gemini Omni como herramienta del brief.
@@ -525,7 +525,7 @@ las rutas locales (Modelos, marca desde la web) solo respondan a la app en esta 
 
 ### 77. Hooks grabados por vos (28 Nov 2026) — **Construido**
 - **De dónde salió:** vas a grabar los 50 hooks con el celular, sin IA, y preguntaste cómo sacar la marca de agua. Un video tuyo no tiene marca de agua; lo que sobraba era el aviso «Imágenes ilustrativas» y el trato de clip de IA.
-- **«Lo grabé yo (sin IA)»:** casilla en cada clip de una pieza (hook, cuerpo, llamado; también en cada clip de un cuerpo largo) y «Son grabaciones mías (sin IA)» en «Subir clips en lote». Antes de aceptarla, la app lee los datos del archivo: si dicen que lo hizo una IA, no deja marcarlo. Las marcas invisibles (SynthID) no se pueden leer: ahí vale tu palabra. El archivo no se toca.
+- **«Lo grabé yo (sin IA)»:** casilla en cada clip de una pieza (hook, cuerpo, llamado; también en cada clip de un cuerpo largo) y «Son grabaciones mías (sin IA)» en «Subir clips en lote». La marca es tu palabra: la app no revisa el archivo (decidido: no hacer la revisión de los datos del archivo) y no lo toca.
 - **Qué cambia en una pieza grabada:** sale sin «Imágenes ilustrativas» y llenando la pantalla; la tarjeta dice «grabado por vos» y esconde los prompts de IA, «Generar clip» y «Lo generé afuera» («Ver los prompts de IA igual» los muestra). Un anuncio con hook grabado y cuerpo de IA lleva el aviso solo en la parte de IA; si el corte sin recodificar falla y el anuncio se renderiza entero, lleva un solo aviso para todo.
 - **«Lista para grabar»** (pestaña Hooks): los hooks aprobados y después los pendientes, en orden, con la línea, los segundos y el nombre del archivo (H12.mp4); «Solo los que faltan», «Bajar .txt», «Copiar» y «Leer en pantalla grande» (un hook por vez, letras grandes, flechas para pasar, Esc para salir).
 - **Lo que no hace:** sacar o tapar la marca de agua de un clip hecho con IA, ni borrarle los datos de procedencia.
