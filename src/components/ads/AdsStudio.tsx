@@ -32,6 +32,7 @@ import { addElementSet, openElementProblems, pieceWithSet, syncElementPrompts } 
 import type { ImageProviderInfo, SeriesInfo, ToolInfo } from "../../../shared/schema.ts";
 import { ads as adsApi, adsAsks, adsFileUrl, api, askPrompt, sendAsk } from "../../lib/api.ts";
 import type { Handoff } from "../ClaudeHandoff.tsx";
+import { anyFilmed, pieceFilmed } from "../../../shared/adsFilmed.ts";
 import { concatPieces, renderAdWhole, renderPiece, type PieceLook, type PieceMedia } from "../../lib/adsRender.ts";
 import { blobToDataUrl, readImageFile } from "../../lib/files.ts";
 import type { AdSeed } from "../../../shared/adsFromExplainer.ts";
@@ -52,6 +53,7 @@ import type { WebModel } from "../../../shared/webModels.ts";
 import { nextVoiceId, pieceOfUnit, renderKey, renderUnits, renderVoiceBlock, shouldBlockVoice, unitSuffix, voiceCachePlan, voiceNumber, readStoredVoices, type CachePlan, type StoredVoices, type VoiceCheckPiece } from "../../../shared/voiceVariants.ts";
 import { HookElementsPanel } from "../HookElementsPanel.tsx";
 import { BulkUpload, useBulkQueue } from "./BulkUpload.tsx";
+import { RecordingList } from "./RecordingList.tsx";
 import { NextBatch } from "./NextBatch.tsx";
 import { SourcesPanel } from "./SourcesPanel.tsx";
 import { SpeakerBatch } from "./SpeakerBatch.tsx";
@@ -494,7 +496,7 @@ export function AdsStudio({ series, tools, imageProviders, videoModels, webModel
     }
   }
 
-  async function putClip(piece: Piece, file: Blob, index?: number, element?: "e1" | "e2" | "e3") {
+  async function putClip(piece: Piece, file: Blob, index?: number, element?: "e1" | "e2" | "e3", filmed = false) {
     if (!file.type.startsWith("video/")) throw new Error("Ese archivo no es un video.");
     const url = URL.createObjectURL(file);
     const name = file instanceof File ? file.name : "clip.mp4";
@@ -516,7 +518,7 @@ export function AdsStudio({ series, tools, imageProviders, videoModels, webModel
           return { ...prev, [piece.id]: { ...prev[piece.id], clips, error: undefined } };
         });
       }
-      const r = await adsApi.uploadPieceMedia(series.id, piece.id, "clip", file, { name, duration, ...(element ? { element } : index !== undefined ? { index } : {}) });
+      const r = await adsApi.uploadPieceMedia(series.id, piece.id, "clip", file, { name, duration, filmed, ...(element ? { element } : index !== undefined ? { index } : {}) });
       setState(r.state);
       dropSessionPiece(renders.current, piece.id);
     } catch (e) {
@@ -533,16 +535,28 @@ export function AdsStudio({ series, tools, imageProviders, videoModels, webModel
     }
   }
 
-  async function putBulk(job: { pieceId: string; image: boolean; index: number | null; file: File; element?: "e1" | "e2" | "e3" }) {
+  async function putBulk(job: { pieceId: string; image: boolean; index: number | null; file: File; element?: "e1" | "e2" | "e3"; filmed?: boolean }) {
     const piece = findPieceIn(stateRef.current, job.pieceId);
     if (!piece) throw new Error("No encontré la pieza.");
     if (job.element) {
       if (job.image) await putImage(piece, job.file, job.element);
-      else await putClip(piece, job.file, undefined, job.element);
+      else await putClip(piece, job.file, undefined, job.element, Boolean(job.filmed));
       return;
     }
     if (job.image) await putImage(piece, job.file);
-    else await putClip(piece, job.file, job.index === null ? undefined : job.index);
+    else await putClip(piece, job.file, job.index === null ? undefined : job.index, undefined, Boolean(job.filmed));
+  }
+
+  // "Lo grabé yo (sin IA)" on a clip already uploaded.
+  async function markFilmed(piece: Piece, filmed: boolean, index?: number) {
+    try {
+      const r = await adsApi.setFilmed(series.id, piece.id, { filmed, ...(index !== undefined && { index }) });
+      setState(r.state);
+      dropSessionPiece(renders.current, piece.id);
+      setPieceMedia(piece.id, { error: undefined });
+    } catch (e) {
+      setPieceMedia(piece.id, { error: message(e) });
+    }
   }
   bulkQueue.onFile.current = putBulk;
 
@@ -877,6 +891,13 @@ export function AdsStudio({ series, tools, imageProviders, videoModels, webModel
       onUploadImage={(f) => uploadImage(piece, f)}
       onUploadClip={(f) => uploadClip(piece, f)}
       onUploadClipAt={(index, f) => uploadClip(piece, f, index)}
+      filmed={{
+        piece: pieceFilmed(state?.media[piece.id], piece.seconds),
+        any: anyFilmed(state?.media[piece.id]),
+        single: Boolean(state?.media[piece.id]?.clip?.filmed),
+        slots: (state?.media[piece.id]?.clips ?? []).map((c) => Boolean(c?.filmed)),
+      }}
+      onFilmed={(on, index) => void markFilmed(piece, on, index)}
       onRemoveClipAt={(index) => removeMedia(piece, "clip", index)}
       look={lookPhrase(series.look)}
       onGenerateImage={() => generateImage(piece)}
@@ -1220,8 +1241,11 @@ export function AdsStudio({ series, tools, imageProviders, videoModels, webModel
     // The character's own clip already says the line. The piece voice would say it again.
     const voiceBlob = talks ? undefined : multi && voiceId ? locals.find((v) => v.id === voiceId)?.blob : locals.length === 1 ? locals[0].blob : media[id]?.voice?.blob;
     const slot = element === "e1" || element === "e2" || element === "e3" ? media[id]?.elements?.[element] : undefined;
+    // "Lo grabé yo": no notice, and the clip fills the screen (shared/adsFilmed.ts).
+    const filmed = pieceFilmed(state?.media[id], findPieceIn(state, id)?.seconds ?? 0, element === "e1" || element === "e2" || element === "e3" ? element : undefined);
     if (element) {
       return {
+        filmed,
         image: slot?.image ?? media[id]?.image,
         clip: slot?.clip?.blob,
         voice: voiceBlob,
@@ -1232,6 +1256,7 @@ export function AdsStudio({ series, tools, imageProviders, videoModels, webModel
       };
     }
     return {
+      filmed,
       image: media[id]?.image,
       clip: media[id]?.clip?.blob,
       voice: voiceBlob,
@@ -1759,7 +1784,12 @@ export function AdsStudio({ series, tools, imageProviders, videoModels, webModel
           }}
           onStatus={setStatus}
           renderCard={(h: Hook) => renderCard(h)}
-          extra={<SpeakerBatch pieces={state.hooks} series={series} format={settings.format} label="hooks" />}
+          extra={
+            <>
+              <SpeakerBatch pieces={state.hooks} series={series} format={settings.format} label="hooks" />
+              <RecordingList hooks={state.hooks} media={state.media} seriesName={series.name} seriesId={series.id} />
+            </>
+          }
           bulk={<BulkUpload pieces={bulkPieces} scope="hook" queue={bulkQueue} />}
           onMotionBatch={onToExplainer ? () => void makeMotionBatch(state.hooks) : undefined}
           motionBusy={busy === "motion"}

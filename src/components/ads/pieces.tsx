@@ -23,6 +23,7 @@ import { GenerateClip } from "../GenerateClip.tsx";
 import { MadeOutside } from "../MadeOutside.tsx";
 import type { WebModel } from "../../../shared/webModels.ts";
 import { unverified } from "../../../shared/adsSpeaker.ts";
+import { FILMED_NOTE } from "../../../shared/adsFilmed.ts";
 import { formatSeconds, nextVoiceId, voiceLengthWarning, voiceNumber, VOICE_VARIANTS_MAX } from "../../../shared/voiceVariants.ts";
 import { buildCopyPrompt } from "../../../shared/prompt.ts";
 import type { Brief } from "../../../shared/schema.ts";
@@ -165,6 +166,9 @@ type CardProps = {
   onUploadClip: (file: File) => void;
   // One file per Grok clip when the piece is longer than 15 s.
   onUploadClipAt?: (index: number, file: File) => void;
+  // "Lo grabé yo (sin IA)" (shared/adsFilmed.ts): which saved clips the person filmed, and the switch.
+  filmed?: { piece: boolean; any: boolean; single: boolean; slots: boolean[] };
+  onFilmed?: (filmed: boolean, index?: number) => void;
   onRemoveClipAt?: (index: number) => void;
   // The series look, already a phrase, so a sequence prompt stays in the same light.
   look?: string;
@@ -422,6 +426,8 @@ export function PieceCard({
   onUploadClip,
   onUploadClipAt,
   onRemoveClipAt,
+  filmed,
+  onFilmed,
   look,
   onGenerateImage,
   videoModels,
@@ -458,6 +464,7 @@ export function PieceCard({
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState({ text: piece.text, onScreenText: piece.onScreenText, visualPrompt: piece.visualPrompt, videoPrompt: piece.videoPrompt });
   const [saving, setSaving] = useState(false);
+  const [showPrompts, setShowPrompts] = useState(false);
   const slots = explainer ? [] : grokSequence(piece.seconds);
   const sequence = slots.length > 1;
   const clipSeconds = sequence ? slots[0].length : clipSecondsFor(piece.seconds);
@@ -579,6 +586,11 @@ export function PieceCard({
           Borrar
         </Button>
         {media?.clip && <Tag>clip {media.clip.duration.toFixed(1)} s</Tag>}
+        {filmed?.piece ? (
+          <Tag title="Lo grabaste vos: sale sin «Imágenes ilustrativas» y ocupando toda la pantalla">grabado por vos</Tag>
+        ) : filmed?.any ? (
+          <Tag title="Algunos clips son grabados por vos y otros no: la pieza sigue con su aviso hasta que todos sean grabados">grabado en parte</Tag>
+        ) : null}
         {explainer && (
           <Tag title="El video trae sus palabras y subtítulos: no se dibuja nada encima">
             explicativo{explainer.title ? ` «${explainer.title}»` : ""}
@@ -628,6 +640,18 @@ export function PieceCard({
       {open && (
         <div className="mt-3 grid gap-3 border-t border-line pt-3 md:grid-cols-[minmax(0,1fr)_200px]">
           <div className="space-y-2 text-xs">
+            {filmed?.piece && (
+              <p className="rounded border border-line bg-paper p-2">
+                <b>Grabado por vos (sin IA).</b> Sale sin el aviso «Imágenes ilustrativas» y ocupando toda la pantalla. No hace falta el prompt de {toolName}.{" "}
+                {!showPrompts && (
+                  <button type="button" className="underline" onClick={() => setShowPrompts(true)}>
+                    Ver los prompts de IA igual
+                  </button>
+                )}
+              </p>
+            )}
+            {(!filmed?.piece || showPrompts) && (
+              <>
             <p className="text-muted">
               {sequence ? (
                 <>
@@ -660,6 +684,8 @@ export function PieceCard({
             <p className="text-[11px] text-muted">El nombre del archivo va al lado del botón. El texto que lee Grok no lo incluye.</p>
             <pre className="whitespace-pre-wrap rounded bg-paper p-2 font-mono text-[11px] text-muted">{piece.visualPrompt || "(sin prompt de imagen)"}</pre>
             <pre className="whitespace-pre-wrap rounded bg-paper p-2 font-mono text-[11px] text-muted">{piece.videoPrompt || "(sin prompt de video)"}</pre>
+              </>
+            )}
             <div className="flex flex-wrap gap-2">
               <label className="cursor-pointer rounded-lg border border-line bg-white px-2 py-1 font-semibold hover:border-ink">
                 Subir imagen
@@ -682,7 +708,16 @@ export function PieceCard({
                 </Button>
               )}
             </div>
-            {!sequence && (
+            {!sequence && media?.clip && onFilmed && !explainer && (
+              <div>
+                <label className="flex items-center gap-1.5 font-semibold">
+                  <input type="checkbox" checked={Boolean(filmed?.single)} onChange={(e) => onFilmed(e.target.checked)} />
+                  Lo grabé yo (sin IA)
+                </label>
+                <p className="text-[11px] text-muted">{FILMED_NOTE}</p>
+              </div>
+            )}
+            {!sequence && !filmed?.piece && (
               <GenerateClip
                 models={videoModels}
                 prompt={piece.videoPrompt}
@@ -694,7 +729,7 @@ export function PieceCard({
                 onFile={onUploadClip}
               />
             )}
-            {!sequence && <MadeOutside models={webModels} seconds={clipSeconds} project={spendProject} slot={slotName(piece.id, { count: 1, index: 0 })} />}
+            {!sequence && !filmed?.piece && <MadeOutside models={webModels} seconds={clipSeconds} project={spendProject} slot={slotName(piece.id, { count: 1, index: 0 })} />}
             {sequence && (
               <ol className="space-y-1.5">
                 {slots.map((slot, i) => {
@@ -720,8 +755,15 @@ export function PieceCard({
                           <button type="button" className="text-muted underline" onClick={() => onRemoveClipAt?.(i)}>
                             Quitar
                           </button>
+                          {onFilmed && (
+                            <label className="flex items-center gap-1">
+                              <input type="checkbox" checked={Boolean(filmed?.slots[i])} onChange={(e) => onFilmed(e.target.checked, i)} />
+                              Lo grabé yo (sin IA)
+                            </label>
+                          )}
                         </>
                       )}
+                      {!filmed?.slots[i] && (
                       <div className="basis-full">
                         <GenerateClip
                           models={videoModels}
@@ -741,6 +783,7 @@ export function PieceCard({
                         />
                         <MadeOutside models={webModels} seconds={slot.length} project={spendProject} slot={slotName(piece.id, { count: slots.length, index: i })} />
                       </div>
+                      )}
                     </li>
                   );
                 })}

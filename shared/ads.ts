@@ -476,6 +476,8 @@ export const AdsMediaSchema = z.object({
       // The clip is a finished explainer of the same series (shared/adsFromExplainer.ts): it brings its own words,
       // subtitles and notice, so the render draws nothing on top of it.
       explainer: z.object({ project: z.string().max(80), file: z.string().max(80), title: z.string().max(200) }).optional(),
+      // "Lo grabé yo (sin IA)" (shared/adsFilmed.ts): filmed by the person. Missing on old clips: an AI clip.
+      filmed: z.boolean().optional(),
     })
     .optional(),
   // A meat longer than 15 s: one Grok file per slot (shared/adsSequence.ts). Null keeps the index when a slot is empty.
@@ -489,6 +491,7 @@ export const AdsMediaSchema = z.object({
           duration: z.number(),
           // Each file is a Grok clip of at most 15 s, so the in point stays inside one file.
           from: z.number().min(0).max(14).optional(),
+          filmed: z.boolean().optional(),
         })
         .nullable(),
     )
@@ -513,9 +516,9 @@ export const AdsMediaSchema = z.object({
   // A hook with more than one element set: each set's own picture and clip. Missing: the piece's image and clip.
   elements: z
     .object({
-      e1: z.object({ image: z.string().optional(), clip: z.object({ file: z.string(), name: z.string(), duration: z.number(), from: z.number().min(0).max(3600).optional() }).optional() }).optional(),
-      e2: z.object({ image: z.string().optional(), clip: z.object({ file: z.string(), name: z.string(), duration: z.number(), from: z.number().min(0).max(3600).optional() }).optional() }).optional(),
-      e3: z.object({ image: z.string().optional(), clip: z.object({ file: z.string(), name: z.string(), duration: z.number(), from: z.number().min(0).max(3600).optional() }).optional() }).optional(),
+      e1: z.object({ image: z.string().optional(), clip: z.object({ file: z.string(), name: z.string(), duration: z.number(), from: z.number().min(0).max(3600).optional(), filmed: z.boolean().optional() }).optional() }).optional(),
+      e2: z.object({ image: z.string().optional(), clip: z.object({ file: z.string(), name: z.string(), duration: z.number(), from: z.number().min(0).max(3600).optional(), filmed: z.boolean().optional() }).optional() }).optional(),
+      e3: z.object({ image: z.string().optional(), clip: z.object({ file: z.string(), name: z.string(), duration: z.number(), from: z.number().min(0).max(3600).optional(), filmed: z.boolean().optional() }).optional() }).optional(),
     })
     .optional(),
 }).transform(settleVoices);
