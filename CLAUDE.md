@@ -762,6 +762,19 @@ people and politics. The playbook's 75 s ad template does not drive the app.
   (`chatCost(..., searches)`, `WEB_SEARCH_USD` 0.01) and returns the cited pages; `sourcesText` closes the saved reply
   with them as links (`linkParts` shows http(s) links only), and the stream sends each query (`{t:"search"}`).
   tests/chatWeb.test.ts runs it against a local stand-in for the API.
+- Filmed hooks (idea 77, `shared/adsFilmed.ts`, `server/adsFilmed.ts`): a Publicidad clip can be "Lo grabé yo (sin
+  IA)" (`filmed` on `media.clip`, each `media.clips[]` slot and element clips; old clips have none). It is set on upload
+  (`?filmed=1`, the bulk upload's "Son grabaciones mías (sin IA)") or later (`PATCH .../pieces/:id/media/clip/filmed`,
+  `{filmed, index?, element?}`), and refused (`FILMED_REFUSED`, before anything is saved) when the file's bytes carry
+  an IPTC generative source type (`AI_SOURCE_MARKERS`: trainedAlgorithmicMedia, compositeWithTrainedAlgorithmicMedia;
+  a camera's own C2PA "digitalCapture" passes; invisible marks like SynthID cannot be read, `FILMED_NOTE`). The file is
+  never changed. A piece is filmed when every clip its render plays is (`pieceFilmed`; a missing sequence slot is not):
+  its render has no notice (`noticeFor`) and fills the screen (`fullFrameFor`), and the whole-ad fallback keeps one
+  notice while any piece is AI. Changing the mark drops the piece's cached renders. The card hides the AI prompts,
+  "Generar clip" and "Lo generé afuera" for a filmed piece ("Ver los prompts de IA igual"). "Lista para grabar"
+  (`RecordingList` in the Hooks tab, `recordingRows`/`recordingText`): approved then pending hooks by number, with the
+  line, seconds and the bulk file name, as .txt, copy, or "Leer en pantalla grande" (one hook at a time, arrows/Esc).
+  Removing an AI tool's watermark or provenance stays out of the app.
 - API keys stay on the server. Images come back as data URLs so the video canvas is never tainted.
 - Tool features change: edit the tool's `.md` in `server/tools/`, never hard-code them. Tag each line
   [DOCS], [NOT SURE] or [TESTED]. Series are edited in the app (Brief → Editar serie / + Nueva serie); their files are in Spanish, and the

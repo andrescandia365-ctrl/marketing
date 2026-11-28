@@ -15,10 +15,11 @@ import {
   type ForcedSlot,
 } from "../../../shared/adsBulk.ts";
 import type { PieceKind } from "../../../shared/ads.ts";
+import { FILMED_NOTE } from "../../../shared/adsFilmed.ts";
 import { Button, Spinner } from "../ui.tsx";
 
 type Item = { key: string; file: File; kind: "video" | "image" | null; mime: ReturnType<typeof bulkMimeOf>; forced?: ForcedSlot };
-type Job = { pieceId: string; image: boolean; index: number | null; file: File; element?: "e1" | "e2" | "e3" };
+type Job = { pieceId: string; image: boolean; index: number | null; file: File; element?: "e1" | "e2" | "e3"; filmed?: boolean };
 type Row = { item: Item; match: BulkMatch };
 
 const HEAD = 262144;
@@ -32,6 +33,9 @@ export type BulkQueue = {
   note: string;
   setNote: (note: string) => void;
   stop: MutableRefObject<boolean>;
+  // "Son grabaciones mías (sin IA)": the videos of this upload are marked filmed (the server checks each file).
+  filmed: boolean;
+  setFilmed: (filmed: boolean) => void;
   busy: boolean;
   upload: (ready: Row[]) => Promise<void>;
   clear: () => void;
@@ -71,6 +75,9 @@ export function useBulkQueue(): BulkQueue {
   const [results, setResults] = useState<Record<string, string>>({});
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [note, setNote] = useState("");
+  const [filmed, setFilmed] = useState(false);
+  const filmedRef = useRef(filmed);
+  filmedRef.current = filmed;
   const progressRef = useRef(progress);
   progressRef.current = progress;
 
@@ -88,7 +95,7 @@ export function useBulkQueue(): BulkQueue {
       try {
         if (!row.item.mime || !match.pieceId || match.image === undefined) throw new Error(match.status);
         const file = new File([row.item.file], row.item.file.name, { type: row.item.mime });
-        await send({ pieceId: match.pieceId, image: match.image, index: match.index ?? null, file, ...(match.element ? { element: match.element } : {}) });
+        await send({ pieceId: match.pieceId, image: match.image, index: match.index ?? null, file, ...(match.element ? { element: match.element } : {}), ...(!match.image && filmedRef.current && { filmed: true }) });
         setResults((prev) => ({ ...prev, [row.item.key]: "listo" }));
       } catch (e) {
         failed++;
@@ -109,7 +116,7 @@ export function useBulkQueue(): BulkQueue {
     setNote("");
   }
 
-  return { items, setItems, results, setResults, progress, note, setNote, stop, busy: progress !== null, upload, clear, onFile };
+  return { items, setItems, results, setResults, progress, note, setNote, stop, filmed, setFilmed, busy: progress !== null, upload, clear, onFile };
 }
 
 type Props = {
@@ -122,7 +129,7 @@ export function BulkUpload({ pieces, scope, queue }: Props) {
   const filesRef = useRef<HTMLInputElement>(null);
   const folderRef = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
-  const { items, setItems, results, setResults, progress, note, setNote, stop, busy, upload } = queue;
+  const { items, setItems, results, setResults, progress, note, setNote, stop, busy, upload, filmed, setFilmed } = queue;
 
   useEffect(() => {
     folderRef.current?.setAttribute("webkitdirectory", "");
@@ -168,6 +175,11 @@ export function BulkUpload({ pieces, scope, queue }: Props) {
       <p className="mt-1 text-xs text-muted">
         El nombre va al lado del botón de copiar (H12.mp4, M3-c2.mp4, H12-img.png). Soltá esos archivos, o una carpeta, y cada uno entra en su lugar. Uno por uno, por el mismo camino que «Subir clip». Si dos caen en el mismo lugar, el segundo dice «repetido» y hay que elegir a mano. Lo que ya quedó «listo» no se vuelve a subir.
       </p>
+      <label className="mt-2 flex items-center gap-1.5 text-xs font-semibold">
+        <input type="checkbox" checked={filmed} disabled={busy} onChange={(e) => setFilmed(e.target.checked)} />
+        Son grabaciones mías (sin IA)
+      </label>
+      {filmed && <p className="mt-1 text-xs text-muted">Los videos de esta subida quedan como grabados por vos: sin «Imágenes ilustrativas» y a pantalla completa. {FILMED_NOTE}</p>}
       <label
         className={`mt-3 block cursor-pointer rounded-lg border border-dashed p-4 text-center text-sm ${over ? "border-ink bg-paper" : "border-line hover:border-ink"} ${busy ? "pointer-events-none opacity-60" : ""}`}
         onDragOver={(e) => {

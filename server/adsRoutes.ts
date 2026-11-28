@@ -2,6 +2,8 @@
 // batches. State lives in publicidad/<series>/campana.json (ads.ts); the writer is adsWriter.ts.
 import type { Hono } from "hono";
 import { z } from "zod";
+import { FILMED_REFUSED } from "../shared/adsFilmed.ts";
+import { aiProvenance } from "./adsFilmed.ts";
 import { floorCovers, isFloor, type Floor } from "../shared/funnel.ts";
 import {
   AD_MAX_SECONDS,
@@ -85,6 +87,7 @@ import {
   loadAds,
   readAdsFile,
   removeBatchFolder,
+  readPieceMedia,
   removePieceMedia,
   saveAdFile,
   saveBatchCsv,
@@ -741,6 +744,9 @@ export function adsRoutes(app: Hono) {
     const element = elementQuery(c.req.query("element"));
     if (element && index !== undefined) throw new AdsError("Una variante de elementos no usa la secuencia.");
     if (index !== undefined && kind !== "clip") throw new AdsError("Solo un clip de la secuencia lleva un lugar.");
+    // "Son grabaciones mías (sin IA)": refused before anything is saved when the file says an AI made it.
+    const filmed = kind === "clip" && c.req.query("filmed") === "1";
+    if (filmed && aiProvenance(data)) throw new AdsError(FILMED_REFUSED);
     if (kind === "clip" && index !== undefined && !element) {
       const piece = findPiece(await loadAds(id), pieceId);
       if (!piece) throw new AdsError("Esa pieza no existe.");
@@ -757,7 +763,7 @@ export function adsRoutes(app: Hono) {
         else {
           const prev = slot.clip;
           if (prev?.file && prev.file !== file) await removePieceMedia(id, prev.file).catch(() => undefined);
-          slot.clip = { file, name, duration, from: prev?.from ?? 0 };
+          slot.clip = { file, name, duration, from: prev?.from ?? 0, ...(filmed && { filmed }) };
         }
         m.elements = { ...m.elements, [element]: slot };
       } else if (kind === "image") m.image = file;
@@ -766,12 +772,37 @@ export function adsRoutes(app: Hono) {
         while (clips.length <= index) clips.push(null);
         const prev = clips[index];
         if (prev?.file && prev.file !== file) await removePieceMedia(id, prev.file).catch(() => undefined);
-        clips[index] = { file, name, duration, from: prev?.from ?? 0 };
+        clips[index] = { file, name, duration, from: prev?.from ?? 0, ...(filmed && { filmed }) };
         m.clips = clips;
-      } else m[kind] = { file, name, duration };
+      } else m.clip = { file, name, duration, ...(filmed && { filmed }) };
       await dropPictureRenders(id, s, pieceId);
     });
     return c.json({ state, file });
+  });
+
+  // "Lo grabé yo (sin IA)" on a clip already uploaded: the piece clip, one slot of a sequence (`index`) or an element
+  // set's clip (`element`). Marking reads the file first and refuses one whose data says an AI made it. The piece's
+  // cached renders are dropped (the notice and the framing change).
+  app.patch("/api/ads/:series/pieces/:id/media/clip/filmed", async (c) => {
+    const id = series(c);
+    const pieceId = PieceId.parse(c.req.param("id"));
+    const body = z
+      .object({ filmed: z.boolean(), index: z.number().int().min(0).max(23).optional(), element: z.enum(["e1", "e2", "e3"]).optional() })
+      .parse(await c.req.json());
+    const pick = (m: AdsState["media"][string] | undefined) =>
+      body.element ? m?.elements?.[body.element]?.clip : body.index !== undefined ? m?.clips?.[body.index] : m?.clip;
+    const before = pick((await loadAds(id)).media[pieceId]);
+    if (!before) throw new AdsError("Ese clip no está subido.");
+    if ("explainer" in before && before.explainer) throw new AdsError("Ese clip es un explicativo hecho en la app, no una grabación.");
+    if (body.filmed && aiProvenance(await readPieceMedia(id, before.file))) throw new AdsError(FILMED_REFUSED);
+    const { state } = await updateAds(id, async (s) => {
+      const clip = pick(s.media[pieceId]);
+      if (!clip || clip.file !== before.file) throw new AdsError("El clip cambió mientras tanto: probá de nuevo.");
+      if (body.filmed) clip.filmed = true;
+      else delete clip.filmed;
+      await dropPictureRenders(id, s, pieceId);
+    });
+    return c.json({ state });
   });
 
   // A new voice. The id is allocated inside the save lock (POST), so two uploads cannot take the same number.

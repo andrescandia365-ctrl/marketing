@@ -16,7 +16,7 @@ import {
 } from "mediabunny";
 import type { Piece } from "../../shared/ads.ts";
 import { grokSequence, stretchText } from "../../shared/adsSequence.ts";
-import { speakerDisclosure } from "../../shared/adsSpeaker.ts";
+import { fullFrameFor, noticeFor } from "../../shared/adsFilmed.ts";
 import type { Board, Brief, Shot } from "../../shared/schema.ts";
 import { renderVideo, type DrawStyle, type RenderResult, type ShotMedia } from "./render.ts";
 import { TARGET_LUFS } from "./motionAudio.ts";
@@ -54,7 +54,7 @@ export const pieceBoard = (pieces: Piece[]): Board => ({ style: "", setups: [], 
 
 // A piece's media, plus how loud its clip plays (0: muted, for a character clip whose lips did not match).
 // `clips` is a meat longer than 15 s: one Grok file per slot, in order. A missing slot renders as a still or a card.
-export type PieceMedia = ShotMedia & { clipGain?: number; clips?: ({ blob: Blob; from?: number } | null)[] };
+export type PieceMedia = ShotMedia & { clipGain?: number; clips?: ({ blob: Blob; from?: number } | null)[]; filmed?: boolean };
 
 // One shot, or one shot per Grok clip when the meat is a sequence and it is not a finished explainer.
 function expandPiece(piece: Piece, media: PieceMedia): { shot: Shot; media: ShotMedia }[] {
@@ -79,14 +79,15 @@ function expandPiece(piece: Piece, media: PieceMedia): { shot: Shot; media: Shot
 }
 
 // "Que lo diga un personaje": a piece said by a cast character with its clip in says so in the corner (the character,
-// and its voice when the clip speaks, are AI-made); otherwise the look's notice. In a whole-ad render (one notice for
-// all), any such piece sets it.
+// and its voice when the clip speaks, are AI-made); otherwise the look's notice. A piece the person filmed
+// ("Lo grabé yo") carries none (shared/adsFilmed.ts). In a whole-ad render (one notice for all), any AI piece sets it.
 const hasFootage = (m?: PieceMedia) => Boolean(m?.clip || m?.clips?.some((c) => c?.blob));
 
 export function pieceDisclosure(pieces: Piece[], media: PieceMedia[], fallback: string): string {
-  const said = pieces.map((p, i) => (p.speaker && hasFootage(media[i]) ? p.speaker.sound : null)).filter((s) => s !== null);
-  if (!said.length) return fallback;
-  return speakerDisclosure(said.includes("clip") ? "clip" : "voice");
+  return noticeFor(
+    pieces.map((p, i) => ({ filmed: Boolean(media[i]?.filmed), speaker: p.speaker && hasFootage(media[i]) ? p.speaker.sound : null })),
+    fallback,
+  );
 }
 
 function options(
@@ -105,7 +106,7 @@ function options(
     format: look.format,
     disclosure: pieceDisclosure(pieces, pieceMedia, look.disclosure),
     clipGain,
-    fullFrame: look.fullFrame,
+    fullFrame: fullFrameFor(pieceMedia.map((m) => Boolean(m?.filmed)), look.fullFrame),
     keepSound: true,
     speakers: {},
     headlines: look.headlines,

@@ -233,8 +233,9 @@ export const ads = {
   setStatus: (series: string, ids: string[], status: PieceStatus) => call<{ state: AdsState }>(`/api/ads/${enc(series)}/pieces`, { ids, status }, "PATCH"),
   removePiece: (series: string, id: string) => call<{ state: AdsState }>(`/api/ads/${enc(series)}/pieces/${enc(id)}`, undefined, "DELETE"),
   review: (series: string) => call<{ flags: ReviewFlag[]; note: string } & Demo>(`/api/ads/${enc(series)}/review`, {}),
-  uploadPieceMedia: (series: string, id: string, kind: "image" | "clip" | "voice", file: Blob, meta?: { name: string; duration: number; index?: number; element?: string }) => {
+  uploadPieceMedia: (series: string, id: string, kind: "image" | "clip" | "voice", file: Blob, meta?: { name: string; duration: number; index?: number; element?: string; filmed?: boolean }) => {
     const q = new URLSearchParams();
+    if (meta?.filmed) q.set("filmed", "1");
     if (meta?.name) q.set("name", meta.name);
     if (meta?.duration) q.set("duration", String(meta.duration));
     if (meta?.index !== undefined) q.set("index", String(meta.index));
@@ -242,6 +243,9 @@ export const ads = {
     const qs = q.toString();
     return upload<{ state: AdsState; file: string }>(`/api/ads/${enc(series)}/pieces/${enc(id)}/media/${kind}${qs ? `?${qs}` : ""}`, file, file.type);
   },
+  // "Lo grabé yo (sin IA)" on a clip already uploaded.
+  setFilmed: (series: string, id: string, body: { filmed: boolean; index?: number; element?: string }) =>
+    call<{ state: AdsState }>(`/api/ads/${enc(series)}/pieces/${enc(id)}/media/clip/filmed`, body, "PATCH"),
   removePieceMedia: (series: string, id: string, kind: "image" | "clip" | "voice", index?: number, element?: string) => {
     const q = new URLSearchParams();
     if (index !== undefined) q.set("index", String(index));
