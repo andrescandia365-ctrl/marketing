@@ -26,10 +26,13 @@ import { costText } from "../../shared/mediaModels.ts";
 import { api, sendChat } from "../lib/api.ts";
 import { copyText, pictureForReview, readImageFile } from "../lib/files.ts";
 import { takeChatHandoff } from "../lib/chatHandoff.ts";
+import { dictationSupported, listVoices, onVoicesChanged, speak, speechSupported, startDictation, stopSpeaking } from "../lib/speech.ts";
+import { joinDictation, NO_DICTATION, spanishVoices, spokenText, SPEECH_RATES, type VoiceInfo } from "../../shared/speech.ts";
 import { Button, Notice, Spinner } from "./ui.tsx";
 
 const PREFS_KEY = "playbook-studio.chat.v1";
-type Prefs = { model: ChatModelId; effort: (typeof CHAT_EFFORTS)[number]; skills: string[]; web: boolean };
+// `speak`: read each reply aloud when it arrives; `voice`: the chosen Spanish voice ("" = the first one); `rate`: speed.
+type Prefs = { model: ChatModelId; effort: (typeof CHAT_EFFORTS)[number]; skills: string[]; web: boolean; speak: boolean; voice: string; rate: number };
 function readPrefs(): Prefs {
   try {
     const p = JSON.parse(localStorage.getItem(PREFS_KEY) ?? "{}") as Partial<Prefs>;
@@ -38,9 +41,12 @@ function readPrefs(): Prefs {
       effort: CHAT_EFFORTS.includes(p.effort as Prefs["effort"]) ? (p.effort as Prefs["effort"]) : "medium",
       skills: Array.isArray(p.skills) ? p.skills.filter((s) => typeof s === "string").slice(0, CHAT_MAX_SKILLS) : [],
       web: p.web === true,
+      speak: p.speak === true,
+      voice: typeof p.voice === "string" ? p.voice : "",
+      rate: SPEECH_RATES.includes(p.rate as (typeof SPEECH_RATES)[number]) ? (p.rate as number) : 1,
     };
   } catch {
-    return { model: DEFAULT_CHAT_MODEL, effort: "medium", skills: [], web: false };
+    return { model: DEFAULT_CHAT_MODEL, effort: "medium", skills: [], web: false, speak: false, voice: "", rate: 1 };
   }
 }
 function savePrefs(p: Prefs) {
@@ -160,6 +166,13 @@ export function ChatSection({ ready, onShowModels }: { ready: boolean; onShowMod
   const [images, setImages] = useState<string[]>([]);
   const [streaming, setStreaming] = useState("");
   const [searching, setSearching] = useState<string[]>([]);
+  // Voice: dictation into the box, and the reply being read aloud (its index in `messages`).
+  const [listening, setListening] = useState(false);
+  const [heard, setHeard] = useState("");
+  const [voiceNote, setVoiceNote] = useState("");
+  const [speaking, setSpeaking] = useState<number | null>(null);
+  const [voices, setVoices] = useState<VoiceInfo[]>([]);
+  const stopDictation = useRef<(() => void) | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [spent, setSpent] = useState<number | null>(null);
@@ -176,6 +189,52 @@ export function ChatSection({ ready, onShowModels }: { ready: boolean; onShowMod
     api.skills().then((r) => setSkills(r.skills), () => setSkills([]));
     api.chats().then((r) => setChats(r.chats), () => setChats([]));
   }, []);
+  useEffect(() => {
+    const load = () => setVoices(spanishVoices(listVoices()));
+    load();
+    const off = onVoicesChanged(load);
+    return () => {
+      off();
+      stopSpeaking();
+      stopDictation.current?.();
+    };
+  }, []);
+
+  function toggleDictation() {
+    setVoiceNote("");
+    if (listening) {
+      stopDictation.current?.();
+      return;
+    }
+    if (!dictationSupported()) {
+      setVoiceNote(NO_DICTATION);
+      return;
+    }
+    stopSpeaking();
+    setSpeaking(null);
+    setListening(true);
+    stopDictation.current = startDictation({
+      onFinal: (text) => setDraft((now) => joinDictation(now, text)),
+      onInterim: setHeard,
+      onEnd: (problem) => {
+        setListening(false);
+        setHeard("");
+        stopDictation.current = null;
+        if (problem) setVoiceNote(problem);
+      },
+    });
+  }
+
+  function listen(index: number, text: string) {
+    if (speaking === index) {
+      stopSpeaking();
+      setSpeaking(null);
+      return;
+    }
+    setSpeaking(index);
+    speak(spokenText(text), { voice: prefs.voice, rate: prefs.rate, onEnd: () => setSpeaking((now) => (now === index ? null : now)) });
+  }
+
   // Braces: newer browsers return a promise from scrollIntoView, and an effect must return nothing or a cleanup.
   useEffect(() => {
     bottom.current?.scrollIntoView({ block: "end" });
@@ -190,6 +249,8 @@ export function ChatSection({ ready, onShowModels }: { ready: boolean; onShowMod
 
   async function open(chatId: string) {
     setError("");
+    stopSpeaking();
+    setSpeaking(null);
     try {
       const chat = await api.chat(chatId);
       setId(chat.id);
@@ -202,6 +263,8 @@ export function ChatSection({ ready, onShowModels }: { ready: boolean; onShowMod
   }
   function fresh() {
     stop.current?.abort();
+    stopSpeaking();
+    setSpeaking(null);
     setId(null);
     setMessages([]);
     setSpent(null);
@@ -228,6 +291,7 @@ export function ChatSection({ ready, onShowModels }: { ready: boolean; onShowMod
   async function send() {
     const text = draft.trim();
     if ((!text && !images.length) || busy) return;
+    if (listening) stopDictation.current?.();
     const next: ChatMessage[] = [...messages, { role: "user", text, images }];
     setMessages(next);
     setDraft("");
@@ -253,6 +317,7 @@ export function ChatSection({ ready, onShowModels }: { ready: boolean; onShowMod
         ctrl.signal,
       );
       setMessages([...next, { role: "assistant", text: done.text, images: [] }]);
+      if (prefs.speak && speechSupported()) listen(next.length, done.text);
       setSpent((s) => (s ?? 0) + done.usd);
       api.chats().then((r) => setChats(r.chats), () => undefined);
     } catch (e) {
@@ -385,6 +450,34 @@ export function ChatSection({ ready, onShowModels }: { ready: boolean; onShowMod
             <input type="checkbox" checked={prefs.web} onChange={(e) => update({ web: e.target.checked })} />
             Buscar en la web (≈ US$ 0,01 por búsqueda)
           </label>
+          {speechSupported() && (
+            <span className="flex flex-wrap items-center gap-1.5 text-muted">
+              <label className="flex items-center gap-1.5" title="Lee cada respuesta con una voz de tu computadora, gratis. Los bloques de código y los links no se leen.">
+                <input type="checkbox" checked={prefs.speak} onChange={(e) => update({ speak: e.target.checked })} />
+                Leer las respuestas en voz alta
+              </label>
+              <select
+                className="max-w-48 rounded border border-line bg-white px-1.5 py-1"
+                value={voices.some((v) => v.name === prefs.voice) ? prefs.voice : (voices[0]?.name ?? "")}
+                onChange={(e) => update({ voice: e.target.value })}
+                aria-label="Voz"
+              >
+                {!voices.length && <option value="">Voz del navegador</option>}
+                {voices.map((v) => (
+                  <option key={v.name} value={v.name}>
+                    {v.name} ({v.lang})
+                  </option>
+                ))}
+              </select>
+              <select className="rounded border border-line bg-white px-1.5 py-1" value={prefs.rate} onChange={(e) => update({ rate: Number(e.target.value) })} aria-label="Velocidad de la voz">
+                {SPEECH_RATES.map((r) => (
+                  <option key={r} value={r}>
+                    {String(r).replace(".", ",")}×
+                  </option>
+                ))}
+              </select>
+            </span>
+          )}
           {activeSkills.length > 0 && <span className="text-muted">Con: {activeSkills.map((s) => `/${s}`).join(", ")}</span>}
           {spent !== null && <span className="ml-auto text-muted">Esta conversación: ≈ {costText(spent)}</span>}
         </div>
@@ -420,7 +513,14 @@ export function ChatSection({ ready, onShowModels }: { ready: boolean; onShowMod
             ) : (
               <div key={i} className="max-w-[95%] space-y-1">
                 <Reply text={m.text} />
-                <CopySmall text={m.text} label="Copiar respuesta" />
+                <span className="flex items-center gap-3">
+                  <CopySmall text={m.text} label="Copiar respuesta" />
+                  {speechSupported() && (
+                    <button type="button" className="text-xs font-semibold text-muted hover:text-ink" onClick={() => listen(i, m.text)}>
+                      {speaking === i ? "■ Parar" : "🔊 Escuchar"}
+                    </button>
+                  )}
+                </span>
               </div>
             ),
           )}
@@ -468,7 +568,16 @@ export function ChatSection({ ready, onShowModels }: { ready: boolean; onShowMod
               }
             }}
           />
+          {(listening || voiceNote) && <p className={`text-xs ${voiceNote ? "text-neg" : "text-muted italic"}`}>{voiceNote || (heard ? `Escuchando: ${heard}` : "Escuchando… hablá y tocá «Parar dictado» al terminar.")}</p>}
           <div className="flex flex-wrap items-center gap-2 text-xs">
+            <button
+              type="button"
+              className={`rounded-md border px-2 py-1 font-semibold ${listening ? "border-neg text-neg" : "border-line hover:border-ink"}`}
+              title="Dictado del navegador (Chrome o Edge), gratis: tu voz pasa a texto en el cuadro, para revisar antes de mandar. El audio no se guarda."
+              onClick={toggleDictation}
+            >
+              {listening ? "■ Parar dictado" : "🎤 Dictar"}
+            </button>
             <label className="cursor-pointer rounded-md border border-line px-2 py-1 font-semibold hover:border-ink">
               Adjuntar imagen
               <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => void attach(e.target.files)} />
