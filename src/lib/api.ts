@@ -1,7 +1,19 @@
 import type { ProfileLine, ProfileTest } from "../../shared/toolChecks.ts";
 import type { ChatFile, ChatMessage, ChatRequest, ChatSummary, ChatTokens, SkillInfo } from "../../shared/chat.ts";
+export type ConnectionStatus = {
+  id: string;
+  name: string;
+  where: string;
+  connected: boolean;
+  permission: "lectura" | "cambios" | "general";
+  allowChanges: boolean;
+  connectedAt?: string;
+  error?: string;
+};
 import type { MascotMeta } from "../../shared/mascot.ts";
 import type { PromptOnly } from "../../shared/handoff.ts";
+import type { ProductWire } from "../../shared/productCampaign.ts";
+import type { PunchOption } from "../../shared/punch.ts";
 import type {
   Board,
   BrandFromWeb,
@@ -129,6 +141,7 @@ export const asks = {
     writerAsk<{ story: Story } & Demo>("/api/story/revise", { brief, story, note, projectId }),
   board: (brief: Brief, story: Story) => writerAsk<{ board: Board } & Demo>("/api/board", { brief, story }),
   storyHooks: (brief: Brief, story: Story) => writerAsk<{ variants: HookVariant[] } & Demo>("/api/story/hooks", { brief, story }),
+  punch: (brief: Brief, story: Story, topic: number, line: number) => writerAsk<{ options: PunchOption[] } & Demo>("/api/story/punch", { brief, story, topic, line }),
   hookElements: (body: { series: string; pain: string; existing?: HookElement[]; avoid?: string[] }) =>
     writerAsk<{ elements: HookElement[] } & Demo>("/api/hook-elements", body),
   reviseBoard: (brief: Brief, story: Story, board: Board, note: string, shotNotes: { index: number; note: string }[]) =>
@@ -204,6 +217,11 @@ type PiecePatch = Partial<Pick<Hook, "status" | "text" | "onScreenText" | "visua
 export const ads = {
   load: (series: string) => call<AdsView>(`/api/ads/${enc(series)}`),
   saveOffer: (series: string, offer: Offer) => call<{ state: AdsState }>(`/api/ads/${enc(series)}/offer`, { offer }, "PUT"),
+  // "De producto a campaña": the product analysed once (with a key, sample mode, or the claude.ai paste).
+  analyzeProduct: (series: string, text: string) => call<{ product: ProductWire; demo: boolean }>(`/api/ads/${enc(series)}/product`, { text }),
+  analyzeProductPrompt: (series: string, text: string) => call<PromptOnly>(`/api/ads/${enc(series)}/product`, { text, handoff: { mode: "prompt" } }),
+  analyzeProductPaste: (series: string, text: string, reply: string) =>
+    call<{ product: ProductWire; demo: boolean }>(`/api/ads/${enc(series)}/product`, { text, handoff: { mode: "paste", reply } }),
   saveSettings: (series: string, weeklyLimit: number) => call<{ state: AdsState }>(`/api/ads/${enc(series)}/settings`, { weeklyLimit }, "PUT"),
   saveNextSettings: (series: string, patch: { keepPercent?: number; nextUndo?: NextUndo | null }) =>
     call<{ state: AdsState }>(`/api/ads/${enc(series)}/settings`, patch, "PUT"),
@@ -313,6 +331,7 @@ export const api = {
     sendAsk(asks.reviseStory(brief, story, note, projectId), reply),
   board: (brief: Brief, story: Story, reply?: string) => sendAsk(asks.board(brief, story), reply),
   storyHooks: (brief: Brief, story: Story, reply?: string) => sendAsk(asks.storyHooks(brief, story), reply),
+  punch: (brief: Brief, story: Story, topic: number, line: number, reply?: string) => sendAsk(asks.punch(brief, story, topic, line), reply),
   reviseBoard: (brief: Brief, story: Story, board: Board, note: string, shotNotes: { index: number; note: string }[], reply?: string) =>
     sendAsk(asks.reviseBoard(brief, story, board, note, shotNotes), reply),
   rewriteShot: (brief: Brief, story: Story, board: Board, index: number, note: string, reply?: string) =>
@@ -489,6 +508,15 @@ export const api = {
   spend: () => call<{ week: number; month: number; webWeek: number; webMonth: number; recent: WebSpend[] }>("/api/settings/spend"),
   // "Charlar con Claude" (only answers from this computer) and the skills in skills/.
   chats: () => call<{ chats: ChatSummary[] }>("/api/chat"),
+  // "Conexiones (MCP)": the person's own accounts (Dropi). The tokens stay on the server; only the status comes back.
+  conexiones: () => call<{ connections: ConnectionStatus[] }>("/api/conexiones"),
+  connect: (id: string, body: { permission: "lectura" | "cambios" | "general"; allowChanges: boolean }) =>
+    call<{ url: string; status: ConnectionStatus }>(`/api/conexiones/${enc(id)}/connect`, body),
+  setConnectionChanges: (id: string, allowChanges: boolean) => call<{ status: ConnectionStatus }>(`/api/conexiones/${enc(id)}`, { allowChanges }, "PATCH"),
+  disconnect: (id: string) => call<{ revoked: boolean; status: ConnectionStatus }>(`/api/conexiones/${enc(id)}/disconnect`, {}),
+  connectionTools: (id: string) => call<{ tools: { name: string; description: string; changes: boolean }[] }>(`/api/conexiones/${enc(id)}/tools`),
+  confirmChatCall: (id: string, ok: boolean) => call<{ found: boolean }>("/api/chat/confirm", { id, ok }),
+  dropiProduct: (query: string) => call<{ text: string; calls: number }>("/api/conexiones/dropi/product", { query }),
   chat: (id: string) => call<ChatFile>(`/api/chat/${enc(id)}`),
   deleteChat: (id: string) => call<{ chats: ChatSummary[] }>(`/api/chat/${enc(id)}`, {}, "DELETE"),
   skills: () => call<{ skills: SkillInfo[] }>("/api/skills"),
@@ -656,9 +684,18 @@ export const api = {
 // One chat reply, streamed: `onText` gets each piece as it comes; resolves with the end of the reply. Lines are NDJSON
 // from server/chat.ts. `signal` stops it ("Parar").
 export type ChatDone = { id: string; text: string; model: string; usd: number; tokens: ChatTokens | null; stop: string; searches?: number };
+// A consultation of a connected account (Dropi) during a reply; `refused` when the person said no to a change.
+export type ChatToolEvent = { line: string; ok: boolean; refused?: boolean };
 export async function sendChat(
-  req: Omit<ChatRequest, "model" | "effort" | "skills" | "web"> & Partial<Pick<ChatRequest, "model" | "effort" | "skills" | "web">>,
-  on: { onStart?: (id: string) => void; onText: (text: string) => void; onSearch?: (query: string) => void },
+  req: Omit<ChatRequest, "model" | "effort" | "skills" | "web" | "connections"> & Partial<Pick<ChatRequest, "model" | "effort" | "skills" | "web" | "connections">>,
+  on: {
+    onStart?: (id: string) => void;
+    onText: (text: string) => void;
+    onSearch?: (query: string) => void;
+    onTool?: (event: ChatToolEvent) => void;
+    onConfirm?: (ask: { id: string; line: string }) => void;
+    onNotice?: (text: string) => void;
+  },
   signal?: AbortSignal,
 ): Promise<ChatDone> {
   const res = await fetch("/api/chat/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(req), signal });
@@ -677,9 +714,12 @@ export async function sendChat(
       const line = buffer.slice(0, nl).trim();
       buffer = buffer.slice(nl + 1);
       if (!line) continue;
-      const msg = JSON.parse(line) as { t: string; d?: string; q?: string; id?: string; error?: string } & Partial<ChatDone>;
+      const msg = JSON.parse(line) as { t: string; d?: string; q?: string; id?: string; error?: string; line?: string; ok?: boolean; refused?: boolean } & Partial<ChatDone>;
       if (msg.t === "start" && msg.id) on.onStart?.(msg.id);
       else if (msg.t === "search" && msg.q) on.onSearch?.(msg.q);
+      else if (msg.t === "tool" && msg.line) on.onTool?.({ line: msg.line, ok: Boolean(msg.ok), ...(msg.refused && { refused: true }) });
+      else if (msg.t === "confirm" && msg.id && msg.line) on.onConfirm?.({ id: msg.id, line: msg.line });
+      else if (msg.t === "notice" && (msg as { text?: string }).text) on.onNotice?.((msg as { text?: string }).text!);
       else if (msg.t === "text" && msg.d) on.onText(msg.d);
       else if (msg.t === "error") throw new Error(msg.error ?? "Claude no respondió.");
       else if (msg.t === "done") return msg as ChatDone;

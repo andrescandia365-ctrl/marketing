@@ -42,6 +42,7 @@ import {
   boardTask,
   hookElementsTask,
   hookVariantsTask,
+  punchTask,
   menuTask,
   reviseBoardTask,
   reviseStoryTask,
@@ -101,7 +102,10 @@ import { logSpend, removeWebSpend, spendForProject, spendView } from "./media/sp
 import { webCost } from "../shared/webModels.ts";
 import { ANY_LENGTH } from "../shared/toolLengths.ts";
 import { BenchError, benchView, markTrial } from "./toolChecks.ts";
-import { chatTurn, deleteChat, listChats, readChat } from "./chat.ts";
+import { chatTurn, confirmCall, deleteChat, dropiProductText, listChats, readChat } from "./chat.ts";
+import { demoPunch } from "../shared/punch.ts";
+import { McpError, connectionStatus, disconnect, finishConnect, listConnections, listTools as listMcpTools, setAllowChanges, startConnect } from "./mcp.ts";
+import { changesThings } from "../shared/mcp.ts";
 import { listSkills, loadSkills, zipSkill } from "./skills.ts";
 import { ChatIdSchema, ChatMessageSchema, ChatRequestSchema, SkillIdSchema, chatCopyText } from "../shared/chat.ts";
 import { startVideo, videoFile, videoStatus } from "./media/videoJobs.ts";
@@ -196,7 +200,7 @@ app.onError((error, c) => {
   }
   if (error instanceof VoiceError || error instanceof LyricsError) return c.json({ error: error.message }, 502);
   if (error instanceof AdsError) return c.json({ error: error.message }, error.status);
-  if (error instanceof ClockError || error instanceof BrandWebError || error instanceof EpisodeError) return c.json({ error: error.message }, 400);
+  if (error instanceof ClockError || error instanceof BrandWebError || error instanceof EpisodeError || error instanceof McpError) return c.json({ error: error.message }, 400);
   // Which field and what is wrong with it: an old project with a renamed field says which one.
   if (error instanceof z.ZodError) return c.json({ error: checkErrorText(error) }, 400);
   console.error(error);
@@ -959,6 +963,9 @@ app.use("/api/tools/*", onlyHere("Demucs se revisa solo desde la app en esta com
 // "Charlar con Claude" spends with the Claude key, so only from this computer.
 app.use("/api/chat", onlyHere("El chat con Claude se usa solo desde la app en esta compu."));
 app.use("/api/chat/*", onlyHere("El chat con Claude se usa solo desde la app en esta compu."));
+// "Conexiones (MCP)": the person's own accounts (Dropi), so only from this computer.
+app.use("/api/conexiones", onlyHere("Las conexiones se manejan solo desde la app en esta compu."));
+app.use("/api/conexiones/*", onlyHere("Las conexiones se manejan solo desde la app en esta compu."));
 // "Banco de pruebas": marking a line writes the tool's profile (server/tools/*.md), so only from this computer.
 app.use("/api/pruebas", onlyHere("Las pruebas de las herramientas se anotan solo desde la app en esta compu."));
 app.use("/api/pruebas/*", onlyHere("Las pruebas de las herramientas se anotan solo desde la app en esta compu."));
@@ -1202,6 +1209,56 @@ app.post("/api/chat/send", async (c) => {
   });
   return new Response(body, { headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store" } });
 });
+// A tool that changes something waits for the person's yes in the chat.
+app.post("/api/chat/confirm", async (c) => {
+  const { id, ok } = z.object({ id: z.string().regex(/^[a-z0-9-]{8,64}$/), ok: z.boolean() }).parse(await c.req.json());
+  return c.json({ found: confirmCall(id, ok) });
+});
+
+// "Conexiones (MCP)": sign in with the server's own page, then the Chat can consult it. Tokens never leave the server.
+const ConnectionId = z.enum(["dropi"]);
+app.get("/api/conexiones", async (c) => c.json({ connections: await listConnections() }));
+app.post("/api/conexiones/:id/connect", async (c) => {
+  const id = ConnectionId.parse(c.req.param("id"));
+  const body = z.object({ permission: z.enum(["lectura", "cambios", "general"]).default("lectura"), allowChanges: z.boolean().default(false) }).parse(await c.req.json());
+  // The browser comes back to the address it is on (the dev server or the built app), through the same /api.
+  const origin = c.req.header("origin") ?? `http://${c.req.header("host") ?? "localhost:8787"}`;
+  const url = await startConnect(id, { ...body, redirectUrl: `${origin}/api/conexiones/${id}/callback` });
+  return c.json({ url, status: await connectionStatus(id) });
+});
+app.get("/api/conexiones/:id/callback", async (c) => {
+  const id = ConnectionId.parse(c.req.param("id"));
+  const q = c.req.query();
+  const status = await finishConnect(id, { code: q.code, state: q.state, error: q.error, description: q.error_description });
+  const ok = status.connected && !status.error;
+  const text = ok ? `${status.name} quedó conectado. Ya podés cerrar esta pestaña y volver a la app.` : (status.error ?? "No se pudo conectar.");
+  const safe = text.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch] as string);
+  return c.html(
+    `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Conexión</title></head><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem;line-height:1.5"><h1 style="font-size:1.25rem">${ok ? "Listo" : "No se conectó"}</h1><p>${safe}</p><p><a href="/">Volver a la app</a></p><script>try{window.opener&&window.opener.postMessage({conexion:${JSON.stringify(id)}},location.origin)}catch(e){}</script></body></html>`,
+    ok ? 200 : 400,
+  );
+});
+app.patch("/api/conexiones/:id", async (c) => {
+  const id = ConnectionId.parse(c.req.param("id"));
+  const { allowChanges } = z.object({ allowChanges: z.boolean() }).parse(await c.req.json());
+  return c.json({ status: await setAllowChanges(id, allowChanges) });
+});
+app.post("/api/conexiones/:id/disconnect", async (c) => {
+  const id = ConnectionId.parse(c.req.param("id"));
+  const { revoked } = await disconnect(id);
+  return c.json({ revoked, status: await connectionStatus(id) });
+});
+// «Traer de Dropi» in «De producto a campaña»: the product's data from the account, read only.
+app.post("/api/conexiones/dropi/product", async (c) => {
+  const { query } = z.object({ query: z.string().trim().min(2, "Escribí el nombre o el ID del producto.").max(200) }).parse(await c.req.json());
+  return c.json(await dropiProductText(query));
+});
+app.get("/api/conexiones/:id/tools", async (c) => {
+  const id = ConnectionId.parse(c.req.param("id"));
+  const tools = await listMcpTools(id);
+  return c.json({ tools: tools.map((t) => ({ name: t.name, description: (t.description ?? "").slice(0, 300), changes: changesThings(t) })) });
+});
+
 app.get("/api/skills", async (c) => c.json({ skills: await listSkills() }));
 app.get("/api/skills/:id/zip", async (c) => {
   const zip = await zipSkill(c.req.param("id"));
@@ -1563,6 +1620,16 @@ app.post("/api/story/revise", async (c) => {
 app.post("/api/story/hooks", async (c) => {
   const { brief, story, handoff } = z.object({ brief: BriefSchema, story: StoryInput, handoff: HandoffField }).parse(await c.req.json());
   return c.json(await viaWriter(handoff, () => hookVariantsTask(brief, story), () => ({ variants: demoHookVariants(story) }), (variants) => ({ variants })));
+});
+
+// "Mesa de remates": three sharper versions of one line (the writer, the sample, or claude.ai by paste).
+app.post("/api/story/punch", async (c) => {
+  const { brief, story, topic, line, handoff } = z
+    .object({ brief: BriefSchema, story: StoryInput, topic: z.number().int().min(0).max(40), line: z.number().int().min(0).max(200), handoff: HandoffField })
+    .parse(await c.req.json());
+  const current = story.topics[topic]?.lines[line];
+  if (!current) return c.json({ error: "Esa línea no existe." }, 400);
+  return c.json(await viaWriter(handoff, () => punchTask(brief, story, topic, line), () => ({ options: demoPunch(current.text) }), (options) => ({ options })));
 });
 
 // "Pedir otros elementos": the same writer path, or the sample when there is no key. An unknown series is ignored.

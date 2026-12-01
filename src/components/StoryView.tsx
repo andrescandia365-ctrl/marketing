@@ -8,6 +8,10 @@ import { BeatChip, Button, PieceTitle, ROLE_TEXT, Spinner, inputClass } from "./
 import { ClaudeHandoff, type Handoff } from "./ClaudeHandoff.tsx";
 import { HookElementsPanel } from "./HookElementsPanel.tsx";
 import type { HookElement } from "../../shared/hookElements.ts";
+import type { PunchOption } from "../../shared/punch.ts";
+import type { PromptOnly } from "../../shared/handoff.ts";
+import { PunchPanel } from "./PunchPanel.tsx";
+import { StoryMapView, TableRead } from "./StoryTools.tsx";
 
 type Props = {
   story: Story;
@@ -33,11 +37,16 @@ type Props = {
   noKey?: boolean;
   onElements: (next: HookElement[]) => void;
   onLibrary?: (element: HookElement) => void | Promise<void | HookElement[]>;
+  // "Mesa de remates": three sharper versions of one line, and putting the picked one in the story.
+  onPunch?: (topic: number, line: number, reply?: string) => Promise<{ options: PunchOption[]; demo?: boolean }>;
+  punchPrompt?: ((topic: number, line: number) => () => Promise<PromptOnly>) | null;
+  onLine?: (topic: number, line: number, text: string) => void;
 };
 
 // Step 2: the story as a Good-vs-Bad script. Notes go back to Claude for another round until you approve it.
-export function StoryView({ story, round, length, busy, problems, dismissed, onRevise, onFix, onDismiss, onApprove, usedRunners = [], seed, handoffs, funnel, seriesId, library = [], previous = [], noKey = false, onElements, onLibrary }: Props) {
+export function StoryView({ story, round, length, busy, problems, dismissed, onRevise, onFix, onDismiss, onApprove, usedRunners = [], seed, handoffs, funnel, seriesId, library = [], previous = [], noKey = false, onElements, onLibrary, onPunch, punchPrompt, onLine }: Props) {
   const [note, setNote] = useState("");
+  const [sharpening, setSharpening] = useState<string | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const cast = Object.fromEntries(story.characters.map((c) => [c.id, c]));
   const seconds = story.topics.reduce((n, t) => n + t.lines.reduce((m, l) => m + spokenSeconds(l.text), 0), 0);
@@ -130,7 +139,28 @@ export function StoryView({ story, round, length, busy, problems, dismissed, onR
                     <p className="font-medium">
                       “{line.text}”
                       {line.emotion && <span className="ml-1.5 text-xs font-normal text-touch italic">({line.emotion})</span>}
+                      {onPunch && onLine && sharpening !== `${i}-${j}` && (
+                        <button
+                          type="button"
+                          className="ml-2 text-xs font-semibold text-muted underline hover:text-ink"
+                          title="Mesa de remates: tres versiones más filosas de esta línea, cada una con su técnica"
+                          onClick={() => setSharpening(`${i}-${j}`)}
+                        >
+                          Afilar
+                        </button>
+                      )}
                     </p>
+                    {onPunch && onLine && sharpening === `${i}-${j}` && (
+                      <PunchPanel
+                        load={(reply) => onPunch(i, j, reply)}
+                        prompt={punchPrompt ? punchPrompt(i, j) : null}
+                        onUse={(text) => {
+                          onLine(i, j, text);
+                          setSharpening(null);
+                        }}
+                        onClose={() => setSharpening(null)}
+                      />
+                    )}
                     {hits.length > 0 && (
                       <p className="mt-1 flex flex-wrap gap-1">
                         {hits.map((land) => (
@@ -148,6 +178,9 @@ export function StoryView({ story, round, length, busy, problems, dismissed, onR
           </ol>
         </section>
       ))}
+
+      <StoryMapView story={story} />
+      <TableRead story={story} target={target} />
 
       <div className="rounded-xl border border-line bg-white p-4">
         <p className="text-sm font-semibold">Callbacks</p>

@@ -58,6 +58,8 @@ export const ChatRequestSchema = z.object({
   effort: z.enum(CHAT_EFFORTS).default("medium"),
   skills: z.array(SkillIdSchema).max(CHAT_MAX_SKILLS, `Hasta ${CHAT_MAX_SKILLS} skills a la vez.`).default([]),
   web: z.boolean().default(false),
+  // Conexiones (MCP) switched on for this conversation (shared/mcp.ts). Old requests have none.
+  connections: z.array(z.enum(["dropi"])).max(4).default([]),
   messages: z
     .array(ChatMessageSchema)
     .min(1, "Escribí un mensaje.")
@@ -75,6 +77,7 @@ export const ChatFileSchema = z.object({
   effort: z.enum(CHAT_EFFORTS).default("medium"),
   skills: z.array(SkillIdSchema).default([]),
   web: z.boolean().default(false),
+  connections: z.array(z.enum(["dropi"])).default([]),
   messages: z.array(ChatMessageSchema),
   usd: z.number().default(0),
 });

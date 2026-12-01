@@ -99,3 +99,26 @@ export function speak(text: string, opts: { voice: string; rate: number; onEnd: 
 export function stopSpeaking(): void {
   if (speechSupported()) window.speechSynthesis.cancel();
 }
+
+// "Lectura de mesa": one line said with a given voice and pitch; `onStart` when the first piece starts sounding and
+// `onEnd` when the last one ends (or it was stopped), so the time it took can be measured.
+export function speakLine(text: string, opts: { voice: string; rate: number; pitch: number; onStart: () => void; onEnd: (stopped: boolean) => void }): void {
+  if (!speechSupported()) return opts.onEnd(true);
+  const synth = window.speechSynthesis;
+  const chunks = speechChunks(text);
+  if (!chunks.length) return opts.onEnd(false);
+  const voice = opts.voice ? synth.getVoices().find((v) => v.name === opts.voice) : undefined;
+  chunks.forEach((chunk, i) => {
+    const u = new SpeechSynthesisUtterance(chunk);
+    u.lang = voice?.lang ?? DICTATION_LANG;
+    if (voice) u.voice = voice;
+    u.rate = opts.rate;
+    u.pitch = opts.pitch;
+    if (i === 0) u.onstart = () => opts.onStart();
+    if (i === chunks.length - 1) {
+      u.onend = () => opts.onEnd(false);
+      u.onerror = (e) => opts.onEnd((e as SpeechSynthesisErrorEvent).error === "interrupted" || (e as SpeechSynthesisErrorEvent).error === "canceled");
+    }
+    synth.speak(u);
+  });
+}

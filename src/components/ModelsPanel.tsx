@@ -2,6 +2,7 @@
 // here once and saved in the .env file on this computer; the app only ever shows their last four characters.
 import { useEffect, useMemo, useState } from "react";
 import { ToolBench } from "./ToolBench.tsx";
+import { ConnectionsBox } from "./ConnectionsBox.tsx";
 import type { ListedModel, SettingsView } from "../../shared/schema.ts";
 import { DEMUCS_COST, DEMUCS_ENV, DEMUCS_INSTALL, DEMUCS_INSTALL_NEWER, DEMUCS_NOT_NEEDED, DEMUCS_USES } from "../../shared/demucs.ts";
 import { api, type DemucsStatus } from "../lib/api.ts";
@@ -65,6 +66,7 @@ export function ModelsPanel({ onClose, onChanged }: { onClose: () => void; onCha
             <KeysSection view={view} busy={busy} run={run} />
           </>
         )}
+        <ConnectionsBox />
         <DemucsSection onChanged={onChanged} />
         <UsageSection />
         <SpendSection />

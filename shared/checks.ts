@@ -18,7 +18,7 @@ export type Problem = {
 };
 
 // Words a runner landing claims are spoken. «», “” and straight quotes all count.
-function quoted(text: string): string[] {
+export function quoted(text: string): string[] {
   const out: string[] = [];
   const re = /«([^»]{2,})»|“([^”]{2,})”|"([^"]{2,})"/g;
   let m: RegExpExecArray | null;

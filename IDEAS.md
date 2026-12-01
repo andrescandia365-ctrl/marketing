@@ -4,6 +4,7 @@ Lista de ideas que fueron saliendo. Se construyen solo con "go"; cada título di
 Cada idea dice de dónde salió y qué falta saber antes de hacerla.
 
 ## Construido
+- **Dropi, de producto a campaña y mesa de guionistas (1 Dic 2026, idea 79):** conexión con tu cuenta de Dropi por MCP (iniciás sesión en la página de Dropi; solo lectura salvo que lo cambies; cada cambio pide confirmación), «Consultar Dropi» en el Chat, «De producto a campaña» en Publicidad, «Afilar» (mesa de remates) en cada línea, mapa de la pieza con baches, lectura de mesa con las voces de la compu, y los hooks que ganan en Publicidad le llegan al guionista de historias.
 - **Voz en el Chat (28 Nov 2026, idea 78):** «🎤 Dictar» con el dictado del navegador y «🔊 Escuchar» / «Leer las respuestas en voz alta» con las voces de la computadora; gratis, sin clave de OpenAI.
 - **Hooks grabados por vos (28 Nov 2026, idea 77):** «Lo grabé yo (sin IA)» en cada clip de Publicidad y en la subida en lote; una pieza grabada sale sin «Imágenes ilustrativas», a pantalla completa y sin prompts de IA; «Lista para grabar» con lectura en pantalla grande.
 - **Búsqueda web en el Chat (28 Nov 2026, idea 76):** casilla «Buscar en la web» en el Chat; Claude busca cuando hace falta un dato actual y la respuesta termina con sus fuentes como links. ≈ US$ 0,01 por búsqueda, sumado al costo de la conversación.
@@ -523,6 +524,22 @@ las rutas locales (Modelos, marca desde la web) solo respondan a la app en esta 
   4. ¿Por cuál empezamos?
 - **Respuestas (4 Oct 2026):** 1, los dos (A y B); 2, A y B; 3, por toma. Falta el "go".
 - **Orden propuesto:** 40 (sin narrador) → 39 A y B (ElevenLabs) → 38 (sonido por toma) → 37 A y B (storyboard dibujado). Los tres primeros tocan la voz y el sonido, así que van juntos.
+
+### 79. Dropi, de producto a campaña y mesa de guionistas (1 Dic 2026) — **Construido**
+- **De dónde salió:** querías que el Chat hable con Dropi por MCP (tu cuenta es de Argentina y el MCP de Dropi ya te anduvo) y mejoras de historia y de recorrido. Go a todo.
+- **Cómo conectar Dropi (cuando estés en la compu):**
+  1. Abrí la app, tocá «Modelos» y bajá a «Conexiones · tu cuenta de Dropi».
+  2. Elegí qué puede hacer: «Solo leer» (recomendado). Si Dropi no acepta esos permisos, volvé y elegí «El permiso general de Dropi».
+  3. Tocá «Conectar Dropi»: se abre la página de Dropi. Iniciá sesión y aceptá. La pestaña dice «Listo»; cerrala.
+  4. En Modelos aparece «Conectado». Tocá «Probar la conexión» para ver las herramientas que ofrece Dropi.
+  5. En el Chat, prendé «Consultar Dropi» y preguntá (por ejemplo «¿cuántos pedidos se devolvieron este mes?»).
+- **Seguridad:** tu contraseña nunca pasa por la app; el permiso queda solo en tu compu y «Desconectar» lo anula en Dropi. Con «Solo leer» no se puede crear ni cancelar nada. Si conectás con permiso para cambios y prendés «Dejar que Claude proponga cambios», cada cambio (crear o cancelar un pedido, una guía, inventario) te muestra los datos exactos y espera «Hacerlo»; sin respuesta en 5 minutos no se hace. Lo que viene de Dropi es dato, nunca una orden, y los datos de tus clientes no van a las piezas.
+- **De producto a campaña** (Publicidad → Oferta, series de e-commerce): escribís el producto y «Traer de Dropi» (o pegás la ficha), «Analizar el producto», y después, con tu ok en cada paso: los campos del perfil de la oferta (los vacíos vienen marcados), el producto al elenco, «Ir a Hooks» y «Armar la landing en el Chat». Una prueba sin fuente no entra al perfil: va a «Para revisar».
+- **Mesa de remates:** «Afilar» en cada línea de la historia: tres versiones, cada una con su técnica (más concreto, regla de tres, giro, exageración que escala, callback, contraste). «Usar esta» cambia solo las palabras y queda en el registro de dirección.
+- **Mapa de la pieza:** la historia en una línea de tiempo, con el gancho, la escalada, las preguntas que se abren y se cierran, los callbacks, el giro y el botón; marca los «baches» (más de 8 s sin nada nuevo).
+- **Lectura de mesa:** la compu lee la historia con una voz por personaje y mide cada línea contra lo estimado y el largo de la pieza.
+- **Ganadores a Playbook:** los hooks que ganaron en Publicidad (con números reales) le llegan al guionista de historias y explicativos, para aprender el ángulo, nunca para copiar las palabras.
+- **No probado:** con tu cuenta real de Dropi (acá no hay); se probó de punta a punta con un Dropi y un Claude de prueba, incluida la confirmación de un cambio. Las herramientas exactas que ofrece Dropi se ven recién al conectarlo.
 
 ### 78. Voz en el Chat (28 Nov 2026) — **Construido**
 - **De dónde salió:** querés usar el micrófono para hablarle al Chat y que te conteste en voz alta, solo con la clave de Claude (sin OpenAI). La API de Claude no escucha ni habla, así que va todo con lo que trae el navegador, gratis.

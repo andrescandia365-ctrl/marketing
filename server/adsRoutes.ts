@@ -76,8 +76,10 @@ import { campaignCsv, defaultStatic, staticBelongs, staticsCsv } from "../shared
 import { ElementSetSchema, HookElementSchema, isElementSetId, type ElementSetId } from "../shared/hookElements.ts";
 import { sequenceSlot } from "../shared/adsSequence.ts";
 import { variantFacts, variantHookRefusal } from "../shared/adsNext.ts";
-import { currentWriter, taskFromPaste, taskPrompt } from "./claude.ts";
+import { currentWriter, runTask, taskFromPaste, taskPrompt } from "./claude.ts";
 import { HandoffSchema } from "../shared/handoff.ts";
+import { PRODUCT_TEXT_MAX, SAMPLE_PRODUCT } from "../shared/productCampaign.ts";
+import { loadSkills } from "./skills.ts";
 import { PastedCopySchema, copiesFromWire, copyChunks, copyPairs, countParts, freshCopies, withSigs, hookParts, partOf, type PromptPart } from "../shared/adsHandoff.ts";
 import {
   ADS_DIR,
@@ -111,6 +113,7 @@ import {
   meatsTask,
   reviewTask,
   reviewRun,
+  productTask,
   sampleAnalysis,
   sampleCopies,
   sampleCtas,
@@ -696,6 +699,22 @@ export function adsRoutes(app: Hono) {
       delete s.statics[pieceId];
     });
     return c.json({ state });
+  });
+
+  // "De producto a campaña": the product's data analysed once (sheet, KIT_CONTRACT, offer fields, cast line). The app
+  // applies nothing here: the person picks what goes into the profile and the cast.
+  app.post("/api/ads/:series/product", async (c) => {
+    const id = series(c);
+    const { text, handoff } = z
+      .object({ text: z.string().trim().min(20, "Pegá los datos del producto (o traelos de Dropi).").max(PRODUCT_TEXT_MAX, "Los datos son muy largos: dejá lo del producto."), handoff: Handoff })
+      .parse(await c.req.json());
+    const state = await loadAds(id);
+    const method = id === "masogar" ? (await loadSkills(["mashogar-analizador-producto"]))[0] : undefined;
+    const make = () => productTask(id, state.offer, text, method ? method.body.map((f) => f.text.trim()).join("\n\n") : null);
+    if (handoff?.mode === "prompt") return c.json(taskPrompt(make()));
+    if (handoff?.mode === "paste") return c.json({ product: taskFromPaste(make(), handoff.reply), demo: false, pasted: true });
+    if (demo()) return c.json({ product: SAMPLE_PRODUCT, demo: true });
+    return c.json({ product: await runTask(make()), demo: false });
   });
 
   // The review before rendering: local checks (length, near-duplicates) plus the writer's pass.
