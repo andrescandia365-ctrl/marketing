@@ -23,7 +23,7 @@ import {
   WEB_SEARCH_USD,
 } from "../../shared/chat.ts";
 import { costText } from "../../shared/mediaModels.ts";
-import { api, sendChat } from "../lib/api.ts";
+import { api, sendChat, type ChatToolEvent, type ConnectionStatus } from "../lib/api.ts";
 import { copyText, pictureForReview, readImageFile } from "../lib/files.ts";
 import { takeChatHandoff } from "../lib/chatHandoff.ts";
 import { dictationSupported, listVoices, onVoicesChanged, speak, speechSupported, startDictation, stopSpeaking } from "../lib/speech.ts";
@@ -32,7 +32,7 @@ import { Button, Notice, Spinner } from "./ui.tsx";
 
 const PREFS_KEY = "playbook-studio.chat.v1";
 // `speak`: read each reply aloud when it arrives; `voice`: the chosen Spanish voice ("" = the first one); `rate`: speed.
-type Prefs = { model: ChatModelId; effort: (typeof CHAT_EFFORTS)[number]; skills: string[]; web: boolean; speak: boolean; voice: string; rate: number };
+type Prefs = { model: ChatModelId; effort: (typeof CHAT_EFFORTS)[number]; skills: string[]; web: boolean; speak: boolean; voice: string; rate: number; dropi: boolean };
 function readPrefs(): Prefs {
   try {
     const p = JSON.parse(localStorage.getItem(PREFS_KEY) ?? "{}") as Partial<Prefs>;
@@ -44,9 +44,10 @@ function readPrefs(): Prefs {
       speak: p.speak === true,
       voice: typeof p.voice === "string" ? p.voice : "",
       rate: SPEECH_RATES.includes(p.rate as (typeof SPEECH_RATES)[number]) ? (p.rate as number) : 1,
+      dropi: p.dropi === true,
     };
   } catch {
-    return { model: DEFAULT_CHAT_MODEL, effort: "medium", skills: [], web: false, speak: false, voice: "", rate: 1 };
+    return { model: DEFAULT_CHAT_MODEL, effort: "medium", skills: [], web: false, speak: false, voice: "", rate: 1, dropi: false };
   }
 }
 function savePrefs(p: Prefs) {
@@ -173,6 +174,11 @@ export function ChatSection({ ready, onShowModels }: { ready: boolean; onShowMod
   const [speaking, setSpeaking] = useState<number | null>(null);
   const [voices, setVoices] = useState<VoiceInfo[]>([]);
   const stopDictation = useRef<(() => void) | null>(null);
+  // Conexiones (MCP): Dropi's status, the consultations of the reply on its way, and the changes waiting for a yes.
+  const [dropi, setDropi] = useState<ConnectionStatus | null>(null);
+  const [calls, setCalls] = useState<ChatToolEvent[]>([]);
+  const [asks, setAsks] = useState<{ id: string; line: string }[]>([]);
+  const [notices, setNotices] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [spent, setSpent] = useState<number | null>(null);
@@ -188,6 +194,7 @@ export function ChatSection({ ready, onShowModels }: { ready: boolean; onShowMod
     }
     api.skills().then((r) => setSkills(r.skills), () => setSkills([]));
     api.chats().then((r) => setChats(r.chats), () => setChats([]));
+    api.conexiones().then((r) => setDropi(r.connections.find((c) => c.id === "dropi") ?? null), () => setDropi(null));
   }, []);
   useEffect(() => {
     const load = () => setVoices(spanishVoices(listVoices()));
@@ -256,7 +263,7 @@ export function ChatSection({ ready, onShowModels }: { ready: boolean; onShowMod
       setId(chat.id);
       setMessages(chat.messages);
       setSpent(chat.usd);
-      update({ skills: chat.skills.slice(0, CHAT_MAX_SKILLS), web: chat.web });
+      update({ skills: chat.skills.slice(0, CHAT_MAX_SKILLS), web: chat.web, dropi: chat.connections.includes("dropi") });
     } catch (e) {
       setError(message(e));
     }
@@ -299,16 +306,22 @@ export function ChatSection({ ready, onShowModels }: { ready: boolean; onShowMod
     setError("");
     setStreaming("");
     setSearching([]);
+    setCalls([]);
+    setAsks([]);
+    setNotices([]);
     setBusy(true);
     const ctrl = new AbortController();
     stop.current = ctrl;
     let got = "";
     try {
       const done = await sendChat(
-        { id: id ?? undefined, model: prefs.model, effort: prefs.effort, skills: activeSkills, web: prefs.web, messages: next },
+        { id: id ?? undefined, model: prefs.model, effort: prefs.effort, skills: activeSkills, web: prefs.web, connections: prefs.dropi && dropi?.connected ? ["dropi"] : [], messages: next },
         {
           onStart: (newId) => setId(newId),
           onSearch: (q) => setSearching((now) => [...now, q]),
+          onTool: (event) => setCalls((now) => [...now, event]),
+          onConfirm: (ask) => setAsks((now) => [...now, ask]),
+          onNotice: (text) => setNotices((now) => [...now, text]),
           onText: (d) => {
             got += d;
             setStreaming(got);
@@ -327,6 +340,8 @@ export function ChatSection({ ready, onShowModels }: { ready: boolean; onShowMod
     } finally {
       setStreaming("");
       setSearching([]);
+      setCalls([]);
+      setAsks([]);
       setBusy(false);
       stop.current = null;
     }
@@ -450,6 +465,19 @@ export function ChatSection({ ready, onShowModels }: { ready: boolean; onShowMod
             <input type="checkbox" checked={prefs.web} onChange={(e) => update({ web: e.target.checked })} />
             Buscar en la web (≈ US$ 0,01 por búsqueda)
           </label>
+          {dropi?.connected ? (
+            <label
+              className="flex items-center gap-1.5 text-muted"
+              title={dropi.allowChanges ? "Claude puede consultar tu cuenta de Dropi; cada cambio (crear o cancelar un pedido) te pide confirmación." : "Claude puede consultar tu cuenta de Dropi, solo para leer."}
+            >
+              <input type="checkbox" checked={prefs.dropi} onChange={(e) => update({ dropi: e.target.checked })} />
+              Consultar Dropi{dropi.allowChanges ? " (con cambios)" : ""}
+            </label>
+          ) : (
+            <button type="button" className="text-muted underline hover:text-ink" onClick={onShowModels} title="Conectá tu cuenta de Dropi en Modelos → Conexiones">
+              Conectar Dropi
+            </button>
+          )}
           {speechSupported() && (
             <span className="flex flex-wrap items-center gap-1.5 text-muted">
               <label className="flex items-center gap-1.5" title="Lee cada respuesta con una voz de tu computadora, gratis. Los bloques de código y los links no se leen.">
@@ -529,6 +557,45 @@ export function ChatSection({ ready, onShowModels }: { ready: boolean; onShowMod
               {searching.length > 0 && (
                 <p className="mb-1 text-xs text-muted">Buscó en la web: {searching.map((q) => `«${q}»`).join(" · ")}</p>
               )}
+              {notices.map((n, k) => (
+                <p key={k} className="mb-1 text-xs text-neg">
+                  {n}
+                </p>
+              ))}
+              {calls.map((c, k) => (
+                <p key={k} className={`mb-1 font-mono text-[11px] ${c.ok ? "text-muted" : "text-neg"}`}>
+                  {c.refused ? "No autorizado: " : c.ok ? "Consultó " : "Falló "}
+                  {c.line}
+                </p>
+              ))}
+              {asks.map((a) => (
+                <div key={a.id} className="mb-2 rounded-lg border border-neg bg-paper p-2 text-xs">
+                  <p className="font-semibold">Claude quiere hacer un cambio en tu cuenta:</p>
+                  <p className="my-1 font-mono">{a.line}</p>
+                  <p className="mb-2 text-muted">No se hace nada hasta que lo confirmes. Si no contestás en 5 minutos, queda sin hacer.</p>
+                  <span className="flex gap-2">
+                    <Button
+                      className="px-3 py-1 text-xs"
+                      onClick={() => {
+                        setAsks((now) => now.filter((x) => x.id !== a.id));
+                        void api.confirmChatCall(a.id, true);
+                      }}
+                    >
+                      Hacerlo
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      className="px-3 py-1 text-xs"
+                      onClick={() => {
+                        setAsks((now) => now.filter((x) => x.id !== a.id));
+                        void api.confirmChatCall(a.id, false);
+                      }}
+                    >
+                      No
+                    </Button>
+                  </span>
+                </div>
+              ))}
               {streaming ? <Reply text={streaming} /> : <Spinner />}
             </div>
           )}

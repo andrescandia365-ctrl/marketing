@@ -21,6 +21,7 @@ import { WritersRoom } from "./components/WritersRoom.tsx";
 import { HookVariants } from "./components/HookVariants.tsx";
 import { CorrespondentOffer } from "./components/CorrespondentOffer.tsx";
 import { MOVE_LABEL } from "../shared/moves.ts";
+import { replaceLine } from "../shared/punch.ts";
 import type { RoomCard } from "../shared/room.ts";
 import { Button, Lazy, Notice, Spinner } from "./components/ui.tsx";
 import { ProductionView } from "./components/ProductionView.tsx";
@@ -296,6 +297,14 @@ export function App() {
       if (!variant.hookElements?.length) return { ...s, title: variant.title };
       return { ...s, title: variant.title, hookElements: variant.hookElements };
     });
+  }
+
+  // "Mesa de remates": the picked version replaces the line's words; the change goes to the direction log.
+  function pickLine(topic: number, line: number, text: string) {
+    if (!story) return;
+    const before = story.topics[topic]?.lines[line]?.text ?? "";
+    addLog({ text: `Remate: “${before}” → “${text}”`, outcome: "Mesa de remates" });
+    setStory((s) => (s ? replaceLine(s, topic, line, text) : s));
   }
 
   function setStoryElements(next: HookElement[]) {
@@ -1076,6 +1085,9 @@ export function App() {
               noKey={noKey}
               onElements={setStoryElements}
               onLibrary={saveElementToLibrary}
+              onPunch={(topic, line, reply) => api.punch(pieceBrief, story, topic, line, reply)}
+              punchPrompt={noKey ? (topic, line) => () => askPrompt(asks.punch(pieceBrief, story, topic, line)) : null}
+              onLine={pickLine}
               handoffs={
                 noKey
                   ? {

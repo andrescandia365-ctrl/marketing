@@ -2,10 +2,10 @@
 // catalogue (hooks, meats, CTAs), the analysed clips, the imported metrics and the batches. clips/ keeps the uploaded
 // previous ads, media/ each piece's clip or image, piezas/ each piece's render (the cache the ads are cut from) and
 // anuncios/<tanda>/ the finished ads with their CSV.
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { AdsStateSchema, OfferSchema, RENDER_VERSION, emptyAds, isAdId, offerFilled, type AdsState, type Offer } from "../shared/ads.ts";
+import { AdsStateSchema, OfferSchema, RENDER_VERSION, emptyAds, isAdId, offerFilled, winnerLines, type AdsState, type Offer } from "../shared/ads.ts";
 import { adsMediaType, keptRenderMove, pieceVariantsReferenced, renderKey, renderNameForKey, voiceFileName, voiceSeqAfterClear, voiceTypeOf, type CachePlan } from "../shared/voiceVariants.ts";
 import { staticBelongs } from "../shared/adsStatic.ts";
 import { checkErrorText } from "../shared/errors.ts";
@@ -112,6 +112,30 @@ export function offerOf(series: string): Offer | null {
   }
   const offer = offers.get(series)!;
   return offerFilled(offer) ? offer : null;
+}
+
+// "Lo que gana en Publicidad vuelve a Playbook": the series' measured winning hooks, read synchronously for the story
+// and explainer writers (reread only when campana.json changes). Empty when nothing is measured above the minimum.
+const winnersCache = new Map<string, { mtime: number; lines: string[] }>();
+export function paidWinners(series: string): string[] {
+  if (!ID.test(series)) return [];
+  const file = join(ADS_DIR, series, "campana.json");
+  let mtime = 0;
+  try {
+    mtime = statSync(file).mtimeMs;
+  } catch {
+    return [];
+  }
+  const held = winnersCache.get(series);
+  if (held && held.mtime === mtime) return held.lines;
+  let lines: string[] = [];
+  try {
+    lines = winnerLines(fill(JSON.parse(readFileSync(file, "utf8")), series));
+  } catch {
+    lines = [];
+  }
+  winnersCache.set(series, { mtime, lines });
+  return lines;
 }
 
 // Proofs and landing for the embudo check, including an offer that is not filled in (writers still see null).

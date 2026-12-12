@@ -54,6 +54,7 @@ import { nextVoiceId, pieceOfUnit, renderKey, renderUnits, renderVoiceBlock, sho
 import { HookElementsPanel } from "../HookElementsPanel.tsx";
 import { BulkUpload, useBulkQueue } from "./BulkUpload.tsx";
 import { RecordingList } from "./RecordingList.tsx";
+import { ProductCampaign } from "./ProductCampaign.tsx";
 import { NextBatch } from "./NextBatch.tsx";
 import { SourcesPanel } from "./SourcesPanel.tsx";
 import { SpeakerBatch } from "./SpeakerBatch.tsx";
@@ -233,6 +234,8 @@ export function AdsStudio({ series, tools, imageProviders, videoModels, webModel
   const [motionMade, setMotionMade] = useState("");
   const [undoNote, setUndoNote] = useState("");
   const bulkQueue = useBulkQueue();
+  // Bumped when «De producto a campaña» writes the profile, so the form shows the new values.
+  const [offerVersion, setOfferVersion] = useState(0);
   useEffect(() => {
     setPastedCopies({});
     setPreset({});
@@ -1721,9 +1724,27 @@ export function AdsStudio({ series, tools, imageProviders, videoModels, webModel
         </Notice>
       )}
 
+      {tab === "offer" && series.type === "ecommerce" && (
+        <ProductCampaign
+          seriesId={series.id}
+          offer={state.offer}
+          cast={series.cast}
+          writer={writer}
+          onOffer={async (offer) => {
+            const r = await adsApi.saveOffer(series.id, offer);
+            setState(r.state);
+            setOfferVersion((n) => n + 1);
+          }}
+          onCast={async (member) => {
+            const r = await api.upsertCast(series.id, member);
+            onSeries?.(r.series);
+          }}
+          onHooks={() => setTab("hooks")}
+        />
+      )}
       {tab === "offer" && (
         <OfferForm
-          key={series.id}
+          key={`${series.id}-${offerVersion}`}
           offer={state.offer}
           series={series}
           seriesFields={fields}

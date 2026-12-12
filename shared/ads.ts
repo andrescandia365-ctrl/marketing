@@ -1348,6 +1348,23 @@ export function hookPatterns(state: AdsState, min = MIN_IMPRESSIONS): { winners:
   };
 }
 
+// The winners as the Playbook writers read them (idea 79): the hook's words with its angle, formula, level and how many
+// watched, best first, at most 8. Only measured winners above the minimum; archived and rejected hooks never.
+export function winnerLines(state: AdsState, min = MIN_IMPRESSIONS): string[] {
+  return measuredWinners(rankHooks(state), min)
+    .slice(0, 8)
+    .map((r) => {
+      const watch = hookWatch(r.stats);
+      return `"${r.text}" (angle ${r.angle}, formula ${r.formula}, awareness level ${r.level}: ${Math.round(r.stats.hookRate * 100)}% watched ${watch.seconds} s of ${r.stats.impressions} impressions)`;
+    });
+}
+
+// What the story and explainer writers are told about them (after the cache; omitted when there are none).
+export function winnersBlock(lines: string[]): string {
+  return `Hooks that won in this series' paid ads, measured on the ad platform (above the impression minimum), best first. They show which pains, angles and openings stop this audience. Lean on what they reveal (the angle, the kind of opening, the concrete detail); never reuse their words, and their numbers are performance data, not claims for the piece.
+${lines.map((l) => `- ${l}`).join("\n")}`;
+}
+
 // ── Export CSV (ready for the ads platform) ────────────────────────────────────────
 export const csvCell = (v: string | number) => {
   const s = String(v);

@@ -1,6 +1,7 @@
 import { metaphorCastOf } from "../shared/metaphor.ts";
 import { readFileSync } from "node:fs";
 import { uniqueSources, webSearchTool, type WebSource } from "../shared/chat.ts";
+import { normalizePunch, punchContext, PunchWireSchema, PUNCH_HINT, PUNCH_TECHNIQUES } from "../shared/punch.ts";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
@@ -65,8 +66,8 @@ import { getTool, toolLengths } from "./tools.ts";
 import { lengthRule, lengthsEnglish } from "../shared/toolLengths.ts";
 import { meter } from "./usage.ts";
 import { claudeUsage } from "../shared/usage.ts";
-import { offerOf } from "./ads.ts";
-import { offerBlock } from "../shared/ads.ts";
+import { offerOf, paidWinners } from "./ads.ts";
+import { offerBlock, winnersBlock } from "../shared/ads.ts";
 import { funnelBlock, isFloor } from "../shared/funnel.ts";
 import { HookElementsWireSchema, hookElementRules, hookElementsPrompt, normalizeHookElements, type HookElement } from "../shared/hookElements.ts";
 import { settleEditFrom, settleScreenShot } from "../shared/transformScreen.ts";
@@ -195,6 +196,9 @@ function contextBlocks(brief: Brief, withTool: boolean, opts: { allScreens?: boo
   // The offer profile from Publicidad, when the series has one: the same audience, promise and proofs as the ads.
   const offer = offerOf(brief.series);
   if (offer) blocks.push(`${offerBlock(offer)}\nThis profile adds to the bible; where they differ, the bible's "${WORKS_TODAY}" wins on what is real.`);
+  // What already won in the series' paid ads, so the organic writer learns from real numbers (omitted when none).
+  const winners = paidWinners(brief.series);
+  if (winners.length) blocks.push(winnersBlock(winners));
   if (withTool) {
     const tool = getTool(brief.tool);
     blocks.push(
@@ -512,6 +516,28 @@ Write five hook variants for this piece: the same problem and story, five differ
   );
 }
 export const hookVariants = (brief: Brief, story: Story): Promise<HookVariant[]> => runTask(hookVariantsTask(brief, story));
+
+// "Mesa de remates": one line sharpened three ways, in place (the lines around it set it up and must still follow).
+export function punchTask(brief: Brief, story: Story, topic: number, line: number) {
+  const ctx = punchContext(story, topic, line);
+  return task(
+    brief,
+    false,
+    `Brief:
+${describeBrief(brief)}
+
+The story's problem: "${story.problem}". Its hook: "${story.title}". Callbacks planted: ${story.callbacks.map((c) => `"${c.planted}"`).join(", ") || "none"}.
+
+Punch up ONE line, as a comedy writers' room would. The lines around it:
+${ctx.before.map((l) => `  ${l}`).join("\n") || "  (it opens the piece)"}
+> ${ctx.speaker}: ${ctx.line}
+${ctx.after.map((l) => `  ${l}`).join("\n") || "  (it closes the piece)"}
+
+Write three new versions of the marked line, same speaker and same beat, each with a different technique: ${PUNCH_TECHNIQUES.map((t) => `${t} (${PUNCH_HINT[t]})`).join("; ")}. Keep what the line does in the story (the next line must still follow), keep it about as long or shorter, in Rioplatense Spanish with voseo. Punch at the problem, never at the person. Only what the series shows as real; a new number or fact that is not in the series or the brief is [VERIFY]. No catchphrases, show names or real people.`,
+    PunchWireSchema,
+    (wire) => normalizePunch(wire, ctx.line),
+  );
+}
 
 // "Pedir otros elementos": three new hook elements. A short prompt, not the cached writers' room.
 export function hookElementsTask(o: { pain: string; existing?: readonly HookElement[]; avoid?: readonly string[]; library?: readonly HookElement[] }): WriterTask<z.infer<typeof HookElementsWireSchema>, { elements: HookElement[] }> {
@@ -1199,6 +1225,12 @@ export async function chatClaude(input: {
   system: string[];
   messages: Anthropic.Beta.BetaMessageParam[];
   web?: boolean;
+  // Tools the app itself runs (Conexiones MCP): Claude asks, the app calls the person's account and answers.
+  clientTools?: {
+    defs: { name: string; description: string; input_schema: Record<string, unknown> }[];
+    run: (name: string, input: Record<string, unknown>) => Promise<{ text: string; isError: boolean }>;
+    max: number;
+  };
   onText: (text: string) => void;
   onSearch?: (query: string) => void;
   signal?: AbortSignal;
@@ -1209,10 +1241,16 @@ export async function chatClaude(input: {
   tokens: ReturnType<typeof claudeUsage>;
   searches: number;
   sources: WebSource[];
+  calls: number;
 }> {
   if (!keyOf("claude") && !process.env.ANTHROPIC_AUTH_TOKEN) {
     throw new WriterError("Para charlar hace falta la clave de Claude (Anthropic). Cargala en Modelos.");
   }
+  const tools = [
+    ...(input.web ? [webSearchTool(input.model)] : []),
+    ...(input.clientTools?.defs ?? []).map((d) => ({ name: d.name, description: d.description, input_schema: { type: "object", ...d.input_schema } as Anthropic.Beta.BetaTool.InputSchema })),
+  ];
+  let calls = 0;
   const caps = capsOf(input.model);
   const used = meter("claude", input.model);
   let ok = false;
@@ -1225,8 +1263,10 @@ export async function chatClaude(input: {
   let stop = "end_turn";
   try {
     // A reply with web searches can pause (pause_turn) when the server's own loop runs long: the paused answer goes
-    // back as the assistant turn, unchanged, and the server resumes it. At most a few rounds.
-    for (let round = 0; round < 4; round++) {
+    // back as the assistant turn, unchanged, and the server resumes it. A reply that asks for the app's own tools
+    // (tool_use) gets their answers and goes on. The whole assistant turn (thinking included) goes back unchanged.
+    const rounds = 4 + (input.clientTools ? input.clientTools.max + 2 : 0);
+    for (let round = 0; round < rounds; round++) {
       const stream = getClient().beta.messages.stream(
         {
           model: input.model,
@@ -1234,7 +1274,7 @@ export async function chatClaude(input: {
           ...(FALLBACK_MODELS.has(input.model) && { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const }),
           ...(caps.adaptive && { thinking: { type: "adaptive" as const } }),
           ...(caps.efforts.length && { output_config: { effort: caps.efforts.includes(input.effort) ? input.effort : "medium" } }),
-          ...(input.web ? { tools: [webSearchTool(input.model)] } : {}),
+          ...(tools.length ? { tools } : {}),
           cache_control: { type: "ephemeral" as const },
           system: input.system.map((text, i, all) => ({
             type: "text" as const,
@@ -1276,11 +1316,31 @@ export async function chatClaude(input: {
       }
       model = message.model;
       stop = message.stop_reason ?? "end_turn";
+      if (stop === "tool_use" && input.clientTools) {
+        const asked = message.content.filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === "tool_use");
+        if (!asked.length) break;
+        const results: Anthropic.Beta.BetaToolResultBlockParam[] = [];
+        for (const use of asked) {
+          calls++;
+          const answer =
+            calls > input.clientTools.max
+              ? { text: `Llegaste al tope de ${input.clientTools.max} consultas en esta respuesta: respondé con lo que ya tenés.`, isError: true }
+              : await input.clientTools.run(use.name, (use.input ?? {}) as Record<string, unknown>);
+          results.push({ type: "tool_result", tool_use_id: use.id, content: answer.text, ...(answer.isError && { is_error: true }) });
+        }
+        messages.push({ role: "assistant", content: message.content as Anthropic.Beta.BetaContentBlockParam[] });
+        messages.push({ role: "user", content: results });
+        if (texts.length && !/\s$/.test(texts[texts.length - 1])) {
+          texts.push("\n\n");
+          input.onText("\n\n");
+        }
+        continue;
+      }
       if (stop !== "pause_turn") break;
       messages.push({ role: "assistant", content: message.content as Anthropic.Beta.BetaContentBlockParam[] });
     }
     ok = true;
-    return { text: texts.join(""), model, stop, tokens, searches, sources: uniqueSources(sources) };
+    return { text: texts.join(""), model, stop, tokens, searches, sources: uniqueSources(sources), calls };
   } finally {
     await used.done(ok);
   }
