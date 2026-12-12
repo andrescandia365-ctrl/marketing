@@ -16,6 +16,16 @@ export const PLAIN_VIDEO = "Ordinary unretouched phone video, natural light, sli
 
 // The full text sent to an image generator API for a single shot. The series look leads the closing words; without
 // one, the plain photo line does.
+// A prompt that is already whole (Imagen fija, Estáticos, the metaphor scenes: the look and the no-text rule are in
+// it) goes as it is, with the same two guardrails added when it does not say them yet.
+export const NO_TEXT_GUARD = "No text, letters, signs, logos or brand names in the image.";
+export const NO_FIGURES_GUARD = "No real public figures.";
+export function readyImagePrompt(prompt: string): string {
+  const body = prompt.trim();
+  const end = /[.!?]$/.test(body) ? body : `${body}.`;
+  return [end, body.includes(NO_TEXT_GUARD) ? "" : NO_TEXT_GUARD, body.includes(NO_FIGURES_GUARD) ? "" : NO_FIGURES_GUARD].filter(Boolean).join(" ");
+}
+
 export function buildImagePrompt(prompt: string, style: string, look = ""): string {
   const parts = [prompt, style].map((p) => p.trim().replace(/\.+$/, "")).filter(Boolean);
   const camera = look.trim() ? `Look: ${look.trim().replace(/\.+$/, "")}` : PLAIN_PHOTO;

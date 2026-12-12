@@ -338,6 +338,9 @@ export const api = {
     sendAsk(asks.rewriteShot(brief, story, board, index, note), reply),
   image: (provider: string, prompt: string, style: string, aspect: Brief["format"], beat: string, look = "") =>
     call<{ dataUrl: string }>("/api/image", { provider, prompt, style, aspect, beat, look }),
+  // A whole prompt (Imagen fija, Estáticos, metaphors), sent as it is with the app's guardrails.
+  imageReady: (provider: string, prompt: string, aspect: "vertical" | "horizontal" | "square") =>
+    call<{ dataUrl: string }>("/api/image", { provider, prompt, aspect, ready: true }),
   // Clips by API (server/media): start, follow, take the file.
   videoStart: (body: { provider: "xai" | "fal"; model: string; prompt: string; seconds: number; aspect: Brief["format"]; image?: string; audio: boolean; resolution?: "480p" | "720p" | "1080p" }) =>
     call<{ id: string; seconds: number; usd: number }>("/api/video", body),

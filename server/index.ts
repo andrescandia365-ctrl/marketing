@@ -183,11 +183,19 @@ import { CODE_MAX_CHARS } from "../shared/codeScene.ts";
 import { MAX_ZIP_TOTAL, exportProjectZip, importProjectZip } from "./projectZip.ts";
 import { adsRoutes } from "./adsRoutes.ts";
 import { usageScope, usageView } from "./usage.ts";
+import { LAN_REFUSAL, mayUseApi } from "./network.ts";
 import { usageKind } from "../shared/usage.ts";
 import { MotionScriptInput } from "../shared/motionNote.ts";
 import type { MotionScript } from "../shared/motion.ts";
 
 const app = new Hono();
+
+// Only this computer, unless ALLOW_LAN=1 (server/network.ts): another device on the Wi-Fi could otherwise spend the keys.
+app.use("/api/*", async (c, next) => {
+  const address = (c.env as { incoming?: { socket?: { remoteAddress?: string } } } | undefined)?.incoming?.socket?.remoteAddress ?? "";
+  if (!mayUseApi(address)) return c.json({ error: LAN_REFUSAL }, 403);
+  await next();
+});
 
 // Each writer request is logged under the kind of the route that asked (Modelos → Tokens por pedido).
 app.use("/api/*", (c, next) => usageScope.run({ kind: usageKind(c.req.path) }, next));
@@ -1700,10 +1708,12 @@ app.post("/api/image", async (c) => {
     .object({
       provider: z.string(),
       prompt: z.string().min(1),
-      style: z.string(),
-      aspect: z.enum(["vertical", "horizontal"]),
-      beat: z.string(),
+      style: z.string().default(""),
+      aspect: z.enum(["vertical", "horizontal", "square"]),
+      beat: z.string().default(""),
       look: z.string().max(2400).default(""),
+      // Imagen fija, Estáticos and the metaphor scenes send their whole prompt (readyImagePrompt).
+      ready: z.boolean().default(false),
     })
     .parse(await c.req.json());
   const provider = getProvider(req.provider);

@@ -8,6 +8,7 @@ import {
   estimateCost,
   falImageInput,
   falVideoInput,
+  imageAspectRatio,
   mediaProviderId,
   needsImage,
   parseModelTable,
@@ -100,4 +101,11 @@ test("provider ids round-trip, and anything else is not an API model", () => {
   assert.equal(splitProviderId("openai"), null);
   assert.equal(splitProviderId("other:x"), null);
   assert.equal(splitProviderId("xai:"), null);
+});
+
+test("square pictures ask each API for 1:1", () => {
+  assert.equal(imageAspectRatio("square"), "1:1");
+  assert.equal(imageAspectRatio("vertical"), "9:16");
+  assert.equal(falImageInput("fal-ai/flux/schnell", "x", "square").image_size, "square_hd");
+  assert.equal(falImageInput("fal-ai/nano-banana", "x", "square").aspect_ratio, "1:1");
 });

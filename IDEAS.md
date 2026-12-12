@@ -525,6 +525,15 @@ las rutas locales (Modelos, marca desde la web) solo respondan a la app en esta 
 - **Respuestas (4 Oct 2026):** 1, los dos (A y B); 2, A y B; 3, por toma. Falta el "go".
 - **Orden propuesto:** 40 (sin narrador) → 39 A y B (ElevenLabs) → 38 (sonido por toma) → 37 A y B (storyboard dibujado). Los tres primeros tocan la voz y el sonido, así que van juntos.
 
+### 80. Lista para producir en Ubuntu (12 Dic 2026) — **Construido**
+- **De dónde salió:** pediste terminar la app y dejarla lista para producir, ignorando «nada de funciones nuevas». Corre en tu notebook con Ubuntu.
+- **Qué hay:**
+  - `bash iniciar.sh --produccion` arma la app (solo si cambió el código) y la abre en http://localhost:8787. `bash iniciar.sh --acceso` la deja en el menú de aplicaciones de Ubuntu. Carga Node desde nvm si hace falta.
+  - El render final en Ubuntu: `iniciar.sh` ofrece ffmpeg con apt (no Homebrew) y Chromium con snap si no hay navegador; el render y la prueba en el navegador encuentran Chrome, Edge o Chromium de Ubuntu solos (`scripts/browsers.mjs`).
+  - La app solo responde a tu compu: otro dispositivo de la red recibe un aviso. `ALLOW_LAN=1` en `.env` la abre a tu red.
+  - «Generar la imagen» por API en Imagen fija, Estáticos y las escenas metáfora (lo que faltaba de la idea 71), con el mismo prompt que copiarías a Grok. Las metáforas con personajes del elenco siguen en Grok (necesitan sus referencias @).
+- **Queda afuera:** una tanda entera de clips con un botón y su costo total, y las ediciones y extensiones de video de xAI (idea 71); los kits para los clips de Publicidad (idea 72); el cuerpo largo grabado de un tirón (idea 77).
+
 ### 79. Dropi, de producto a campaña y mesa de guionistas (1 Dic 2026) — **Construido**
 - **De dónde salió:** querías que el Chat hable con Dropi por MCP (tu cuenta es de Argentina y el MCP de Dropi ya te anduvo) y mejoras de historia y de recorrido. Go a todo.
 - **Cómo conectar Dropi (cuando estés en la compu):**
@@ -606,7 +615,7 @@ las rutas locales (Modelos, marca desde la web) solo respondan a la app en esta 
 - **Imágenes:** los modelos de imagen de la tabla aparecen en el selector de generador de imágenes que ya estaba (Producción y Publicidad), con su precio.
 - **El gasto:** Modelos → «Gasto en imágenes y clips por API»: últimos 7 y 30 días y lo último que se generó. Es la estimación de la tabla; la factura del proveedor manda. Los pedidos que fallan no se cuentan.
 - **Seguridad:** las claves quedan en la compu (nunca van al navegador), y los clips por API solo se piden desde la app en esta compu. Los videos se bajan apenas están listos (los links del proveedor duran poco) y se borran de la carpeta temporal a las 24 h.
-- **No entra todavía:** generar desde Imagen fija, Estáticos y las escenas metáfora; una tanda entera con un botón y su costo total; las ediciones y extensiones de video de xAI.
+- **No entra todavía:** una tanda entera con un botón y su costo total; las ediciones y extensiones de video de xAI. (Imagen fija, Estáticos y las escenas metáfora ya generan por API: idea 80.)
 
 ### 70. Subir clips en lote y próxima tanda (24 Oct 2026) — **Construido**
 - **Qué es:** en Publicidad, los clips que devuelve Grok se suben de a muchos porque el nombre del archivo dice el lugar, y después de importar un CSV de métricas Combinar propone la próxima tanda. La propuesta es código: la IA no decide qué se queda.
@@ -1238,6 +1247,5 @@ las rutas locales (Modelos, marca desde la web) solo respondan a la app en esta 
 - **Episodios de The Daily Show:** seguir sumando resúmenes al playbook (§2.6) para encontrar patrones.
 
 ## Decisiones pendientes
-- Mergear el PR #1 para que la rama principal tenga todo.
 - Kimi: probar la calidad real (rioplatense, callbacks, reglas) y si conviene bajar el razonamiento para que sea más rápido.
-- Publicar la app online: hoy no hace falta (corre en tu compu, sin base de datos). Si algún día sí, hace falta un hosting para el servidor de Node.
+- Publicar la app online: decidido que no (corre en tu compu, sin base de datos). Si algún día sí, hace falta un hosting para el servidor de Node.

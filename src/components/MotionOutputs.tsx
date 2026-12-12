@@ -116,7 +116,7 @@ export function MotionOutputs({ piece, set, script, quality, keyNow, reviewing, 
           Render final de los dos
         </Button>
       </div>
-      {!ffmpeg && <p className="text-xs text-neg">Para el render final hace falta ffmpeg. En la Mac: <code>brew install ffmpeg</code>, o volvé a correr <code>bash iniciar.sh</code>.</p>}
+      {!ffmpeg && <p className="text-xs text-neg">Para el render final hace falta ffmpeg. En Ubuntu: <code>sudo apt install ffmpeg</code>; en la Mac: <code>brew install ffmpeg</code>. O volvé a correr <code>bash iniciar.sh</code>.</p>}
       {finalJob && (
         <div className="space-y-2 rounded-xl border border-line bg-white p-3 text-xs">
           {!finalJob.done ? (

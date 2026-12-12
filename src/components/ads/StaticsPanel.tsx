@@ -44,6 +44,7 @@ import { brandFontsKey, ensureBrandFonts } from "../../lib/fonts.ts";
 import { download } from "../../lib/markdown.ts";
 import { canvasBlob, drawStill, layoutOnly, previewKey } from "../../lib/stillDraw.ts";
 import { Button, Field, Notice, Segmented, Spinner, inputClass } from "../ui.tsx";
+import { GenerateImage } from "../GenerateImage.tsx";
 import { LevelChip } from "./pieces.tsx";
 
 type Props = {
@@ -467,6 +468,7 @@ function StaticRow({
             )}
             <Segmented value={format} onChange={setFormat} options={STILL_FORMATS.map((f) => ({ value: f, label: f.replace("x", ":") }))} />
           </div>
+          <GenerateImage prompt={prompt} aspect="vertical" fileName={`${hook.id}-imagen`} onFile={(f) => onUpload(f)} />
           <Button variant="ghost" className="px-2 py-0.5 text-xs" onClick={() => setOpen((o) => !o)}>
             {open ? "Ocultar las variantes de texto" : `Variantes de texto (${variants.length})`}
           </Button>

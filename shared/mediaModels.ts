@@ -107,6 +107,9 @@ export function costText(usd: number): string {
 
 export type Aspect = "vertical" | "horizontal";
 export const aspectRatio = (aspect: Aspect) => (aspect === "vertical" ? "9:16" : "16:9");
+// Pictures can also be square (the metaphor scenes ask for 1:1).
+export type ImageAspect = Aspect | "square";
+export const imageAspectRatio = (aspect: ImageAspect) => (aspect === "square" ? "1:1" : aspectRatio(aspect));
 
 // A model that only takes a start picture cannot run without one; one that only takes text ignores it.
 export function needsImage(model: Pick<MediaModel, "input">): boolean {
@@ -157,9 +160,12 @@ export function falVideoInput(req: VideoRequest): Record<string, unknown> {
 }
 
 // fal queue input for an image model.
-export function falImageInput(model: string, prompt: string, aspect: Aspect): Record<string, unknown> {
-  if (model.includes("flux")) return { prompt, image_size: aspect === "vertical" ? "portrait_16_9" : "landscape_16_9", num_images: 1, output_format: "png" };
-  return { prompt, aspect_ratio: aspectRatio(aspect), num_images: 1, output_format: "png" };
+export function falImageInput(model: string, prompt: string, aspect: ImageAspect): Record<string, unknown> {
+  if (model.includes("flux")) {
+    const image_size = aspect === "square" ? "square_hd" : aspect === "vertical" ? "portrait_16_9" : "landscape_16_9";
+    return { prompt, image_size, num_images: 1, output_format: "png" };
+  }
+  return { prompt, aspect_ratio: imageAspectRatio(aspect), num_images: 1, output_format: "png" };
 }
 
 // The image-provider id the existing image picker uses for one API model: "xai:grok-imagine-image".
