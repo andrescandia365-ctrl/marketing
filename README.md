@@ -133,7 +133,7 @@ npm run dev            # desarrollo: http://localhost:5173
 npm run build && npm start   # producción: la app y la API en PORT (8787 por defecto)
 ```
 
-Sin clave de IA corre en modo de muestra, con una historia de ejemplo fija de IMAN, y cada pedido a la IA se puede hacer copiando y pegando en claude.ai.
+**Sin clave de IA** la app se usa entera copiando y pegando con claude.ai (tu plan de claude.ai alcanza; no hace falta pagar la API). Cada botón de la IA muestra un ejemplo fijo y, al lado, el recuadro «Con claude.ai»: «Copiar el prompt para claude.ai», lo pegás en un chat nuevo de claude.ai, y pegás la respuesta en el recuadro. La app la lee igual que si la hubiera escrito la IA. Cuando el pedido mira imágenes (la revisión de lo que subís, «Desarmar el anuncio»), el recuadro dice cuáles adjuntar en claude.ai y en qué orden, y deja bajarlas. Lo único que ningún chat puede hacer por la app es escuchar audio y generar voz (OpenAI): la voz se graba o se sube (o la dice Grok en el clip), la letra se sincroniza tocando o con un .lrc, y los tiempos de cada palabra se estiman por el largo de la voz. Las imágenes y los clips se hacen copiando el prompt a Grok, como siempre.
 
 **Solo en tu compu.** La app corre en tu compu y no se publica en internet (decidido). La API solo responde a pedidos de esta misma compu: otro dispositivo de la red recibe un aviso. Para usarla desde el celular o otra compu de tu casa, poné `ALLOW_LAN=1` en `.env` y reiniciala; las claves y la sección Modelos siguen respondiendo solo a tu compu.
 

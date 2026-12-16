@@ -32,6 +32,7 @@ import { Button, Spinner, inputClass } from "../ui.tsx";
 import { FloorTag } from "../EmbudoPicker.tsx";
 import { tagFloor } from "../../../shared/funnel.ts";
 import type { ElementSet, HookElement } from "../../../shared/hookElements.ts";
+import { NO_VOICE_KEY } from "../../../shared/noKey.ts";
 
 export type ClipFile = { url: string; blob: Blob; name: string; duration: number; from?: number };
 export type VoiceClip = ClipFile & { id: string; cutOk?: boolean };
@@ -408,7 +409,7 @@ function VoiceBox({
           </Button>
         )}
       </div>
-      {!canGenerate && <p className="text-muted">Para generarla falta la clave de OpenAI en Modelos; podés subir las voces.</p>}
+      {!canGenerate && <p className="text-muted">{NO_VOICE_KEY}</p>}
     </div>
   );
 }

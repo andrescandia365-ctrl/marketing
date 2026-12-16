@@ -4,7 +4,7 @@ import { boardProblems, fixNote, storyProblems, type Problem } from "../shared/c
 import { shownTally } from "../shared/funnel.ts";
 import { SKETCH_BASE } from "../shared/prompt.ts";
 import { EMPTY_BRIEF, EXAMPLE_BRIEF } from "../shared/example.ts";
-import { migrateBoard, migrateStory, type Board, type Brief, type HookVariant, type Menu, type Status, type Story, type TopicIdea } from "../shared/schema.ts";
+import { migrateBoard, migrateStory, type Board, type Brief, type HookVariant, type ImageReview, type Menu, type Status, type Story, type TopicIdea } from "../shared/schema.ts";
 import { DEFAULT_TEXT_STYLE, type CastMember } from "../shared/series.ts";
 import { shotFrames } from "../shared/transformScreen.ts";
 import type { SetupIdentityEdit } from "../shared/setupEdit.ts";
@@ -30,9 +30,10 @@ import { CHAT_EVENT } from "./lib/chatHandoff.ts";
 import { AppHeader, type Section } from "./components/AppHeader.tsx";
 import { useProject } from "./useProject.ts";
 import { toolsRefCap } from "../shared/castRefs.ts";
-import { ads as adsApi, api, askPrompt, asks, libraryFileUrl, type ProjectSummary } from "./lib/api.ts";
+import { ads as adsApi, api, askPrompt, asks, libraryFileUrl, sendAsk, type ProjectSummary } from "./lib/api.ts";
 import { ClaudeHandoff } from "./components/ClaudeHandoff.tsx";
-import { pictureForReview, readImageFile } from "./lib/files.ts";
+import { setNoKey } from "./lib/keyState.ts";
+import { jpegUrl, pictureForReview, readImageFile } from "./lib/files.ts";
 import { download, pieceToMarkdown, slug, storyToMarkdown, type LogEntry } from "./lib/markdown.ts";
 import { storyFonts } from "../shared/brandFonts.ts";
 import { registerBrandFonts } from "./lib/fonts.ts";
@@ -104,6 +105,7 @@ export function App() {
   const [status, setStatus] = useState<Status | null>(null);
   // "Sin clave": no writer connected, so writer buttons show the sample and offer copy/paste with claude.ai.
   const noKey = status !== null && !status.writer;
+  useEffect(() => setNoKey(noKey), [noKey]);
   const [showModels, setShowModels] = useState(false);
   const [showEpisodes, setShowEpisodes] = useState(false);
   const [section, setSection] = useState<Section>(loadSection);
@@ -664,10 +666,6 @@ export function App() {
         Math.abs(picture.width / picture.height - expected) / expected > 0.04
           ? `${what === "clip" ? "El clip" : "La imagen"} mide ${picture.width}×${picture.height} y el video es ${pieceBrief.format === "vertical" ? "9:16" : "16:9"}: se va a ver con bandas o recortado.`
           : undefined;
-      if (!status?.writer) {
-        setShotMedia(index, { review: { what, loading: false, format } });
-        return;
-      }
       const inFrame = shot.setups.map((id) => board.setups.find((x) => x.id === id)).filter((x) => x !== undefined);
       const refs = await Promise.all(
         inFrame
@@ -676,16 +674,31 @@ export function App() {
           .slice(0, 3)
           .map(async (e) => ({ label: `Approved reference image of ${e!.name} (${e!.identity}):`, jpeg: (await pictureForReview(e!.url!, 512)).jpeg })),
       );
-      const result = await api.review(
+      const ask = asks.review(
         pieceBrief,
         { title: shot.title, action: shot.action, prompt: what === "clip" ? shot.videoPrompt : shot.visualPrompt, what },
         inFrame.map((x) => ({ name: x.name, identity: x.identity })),
         picture.jpeg,
         refs,
       );
-      setShotMedia(index, { review: { what, loading: false, format, result } });
-      const failed = result.checks.filter((c) => !c.pass).length;
-      if (!result.demo) addLog({ shot: index, text: `Revisión de la IA (${what === "clip" ? "clip" : "imagen"})`, outcome: failed ? `${failed} problema(s)` : "sin problemas" });
+      const take = (result: ImageReview & { demo: boolean; pasted?: boolean }) => {
+        setShotMedia(index, { review: { what, loading: false, format, result } });
+        const failed = result.checks.filter((c) => !c.pass).length;
+        if (!result.demo) addLog({ shot: index, text: `Revisión de la IA (${what === "clip" ? "clip" : "imagen"})${fromClaude(result)}`, outcome: failed ? `${failed} problema(s)` : "sin problemas" });
+      };
+      if (!status?.writer) {
+        // No key: the same review by copy and paste with claude.ai; the pictures go as attachments, in order.
+        const n = String(index + 1).padStart(2, "0");
+        // Same order as the request: the cast's references first, the picture to review last.
+        const attachments = [
+          ...refs.map((r, i) => ({ name: `toma-${n}-referencia-${i + 1}.jpg`, url: jpegUrl(r.jpeg) })),
+          { name: `toma-${n}-${what === "clip" ? "cuadro" : "imagen"}.jpg`, url: jpegUrl(picture.jpeg) },
+        ];
+        const via = { prompt: () => askPrompt(ask), paste: async (reply: string) => take(await sendAsk(ask, reply)) };
+        setShotMedia(index, { review: { what, loading: false, format, handoff: { via, attachments } } });
+        return;
+      }
+      take(await sendAsk(ask));
     } catch (e) {
       setShotMedia(index, { review: { what, loading: false, error: message(e) } });
     }
@@ -856,13 +869,13 @@ export function App() {
 
       <div className="mt-6 space-y-4">
         {status && !status.writer && !lyric && !motion && !still && (
-          <Notice tone="warn">
-            <b>Modo de muestra.</b> No hay clave de IA: el menú, la historia y el storyboard son un ejemplo fijo de
-            IMAN, y las revisiones no cambian nada. Cargá una clave en{" "}
+          <Notice tone="info">
+            <b>Modo sin clave.</b> Cada botón de la IA muestra un ejemplo fijo de IMAN y, al lado, «Con claude.ai»: copiás
+            el pedido, lo pegás en claude.ai y pegás la respuesta acá. Si preferís que la app lo haga sola, cargá una clave en{" "}
             <button type="button" className="font-semibold underline" onClick={() => setShowModels(true)}>
               Modelos
             </button>{" "}
-            (Claude, Kimi, NVIDIA u OpenRouter) para escribir los de verdad.
+            (Claude, Kimi, NVIDIA u OpenRouter).
           </Notice>
         )}
         {error && <Notice tone="error">{error}</Notice>}

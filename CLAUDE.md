@@ -555,6 +555,15 @@ people and politics. The playbook's 75 s ad template does not drive the app.
     would copy to an image API (`api.imageReady`: `/api/image` with `ready: true` uses `readyImagePrompt`, which only
     adds the no-text and no-public-figures guardrails; aspect `square` for metaphors, `imageAspectRatio`) and hands
     the file to the slot's own upload. Not for a metaphor with cast @refs (that needs Grok's references).
+- Every writer job without a key (idea 81): the routes that only ran on the writer are WriterTasks too (`askTask` in
+  server/claude.ts: `reviewPictureTask`, `productShotTask`, `segmentEditTask`, `referenceSheetTask`, `teardownTask`,
+  `lyricIdeasTask`, `secondLinesTask`, `lyricElementsTask`, `lyricPlatesTask`, `backgroundPromptsTask`;
+  `draftEpisodeTask` in server/episodes.ts) and go through `viaWriter` with `handoff`. A task with pictures puts
+  `attachNote` before its request and answers the prompt with `attach` (the labels, in order); `ClaudeHandoff` lists
+  them with download links (`attachments`; the upload review sends the cast references first, the picture last).
+  `useNoKey` (src/lib/keyState.ts, set by App) tells far components there is no key. What no chat can do (voice,
+  listening) says what to do instead from `shared/noKey.ts` (`NO_VOICE_KEY`, `NO_LISTEN_KEY`); with no voice key a
+  generated-voice line offers the recorder and an upload.
 - Publicidad (Método 50-5-3, `src/components/ads/`, `server/ads*.ts`, `shared/ads.ts`): the second section of the app,
   paid ads next to Playbook's organic content (header toggle). An ad = Hook + Meat + CTA; pieces are written and
   rendered separately and the combination hook × meat × CTA is pure code (`combine`, `varyHook`), never the AI. Per

@@ -11,6 +11,7 @@ import { IMAGE_SKILL, TOOL_SKILL, shotChatText } from "../../shared/chat.ts";
 import type { WebModel } from "../../shared/webModels.ts";
 import { kitPictures } from "../../shared/shotKit.ts";
 import { libraryFileUrl } from "../lib/api.ts";
+import type { PromptOnly } from "../../shared/handoff.ts";
 import { polishWords } from "../../shared/checks.ts";
 import { buildCopyPrompt } from "../../shared/prompt.ts";
 import { SHOT_LENGTHS, type Board, type Brief, type ImageReview, type SegmentEdit, type Setup, type Shot, type Story } from "../../shared/schema.ts";
@@ -30,7 +31,15 @@ export type ClipFile = { url: string; blob: Blob; name: string; duration: number
 // videoUrl: a real screen's recording ("Videos de la app funcionando"), which a screen shot can take as its clip.
 export type LibraryEntry = CastMember & { url?: string; videoUrl?: string };
 // The writer's look at an uploaded image or clip frame, and the picture's format against the video's.
-export type ReviewState = { what: "image" | "clip"; loading: boolean; result?: ImageReview; format?: string; error?: string };
+// handoff: with no AI key, the same review by copy and paste with claude.ai (the pictures to attach go with it).
+export type ReviewState = {
+  what: "image" | "clip";
+  loading: boolean;
+  result?: ImageReview;
+  format?: string;
+  error?: string;
+  handoff?: { via: Handoff; attachments: { name: string; url: string }[] };
+};
 
 export type MediaState = {
   image?: string;
@@ -230,6 +239,8 @@ type CardProps = {
   onRemoveMedia: (index: number, kind: "image" | "clip") => void;
   // One object changed in the image with the tool's segments.
   onSegment: (index: number, note: string) => Promise<SegmentEdit>;
+  // With no AI key: the same segment by copy and paste with claude.ai.
+  segmentHandoff?: ((index: number, note: string) => { prompt: () => Promise<PromptOnly>; paste: (reply: string) => Promise<SegmentEdit> }) | null;
   // Look at the shot's clip (or else its image) again; null when no writer can look at pictures.
   onReview: ((index: number) => void) | null;
   onRewrite: (index: number, note: string) => Promise<boolean>;
@@ -418,6 +429,7 @@ function ShotCard(props: CardProps) {
     rewriteHandoff,
     onReview,
     onSegment,
+    segmentHandoff,
     library,
     voice,
     videoModels,
@@ -779,7 +791,11 @@ function ShotCard(props: CardProps) {
           </button>
           {media.error && <p className="text-xs text-neg">{media.error}</p>}
           <ReviewBox review={media.review} onReview={onReview && (media.image || media.clip) ? () => onReview(shot.index) : null} />
-          {media.image && shot.kind !== "screen" && <SegmentBox toolName={toolName} onSegment={(note) => onSegment(shot.index, note)} />}
+          {media.image && shot.kind !== "screen" && <SegmentBox
+              toolName={toolName}
+              onSegment={(note) => onSegment(shot.index, note)}
+              handoff={segmentHandoff ? (note) => segmentHandoff(shot.index, note) : null}
+            />}
         </div>
 
         <div className="min-w-0 space-y-3">
@@ -992,7 +1008,15 @@ function ShotCard(props: CardProps) {
 }
 
 // "Cambiar un solo objeto": the tool's segments edit one thing in the existing image and keep the rest.
-function SegmentBox({ toolName, onSegment }: { toolName: string; onSegment: (note: string) => Promise<SegmentEdit> }) {
+function SegmentBox({
+  toolName,
+  onSegment,
+  handoff,
+}: {
+  toolName: string;
+  onSegment: (note: string) => Promise<SegmentEdit>;
+  handoff: ((note: string) => { prompt: () => Promise<PromptOnly>; paste: (reply: string) => Promise<SegmentEdit> }) | null;
+}) {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<SegmentEdit | null>(null);
@@ -1024,8 +1048,18 @@ function SegmentBox({ toolName, onSegment }: { toolName: string; onSegment: (not
           }}
         />
         <Button variant="secondary" className="w-full px-2 py-1 text-xs" disabled={!note.trim() || busy} onClick={ask}>
-          {busy ? <Spinner /> : null} Armar el segmento
+          {busy ? <Spinner /> : null} {handoff ? "Ver un ejemplo" : "Armar el segmento"}
         </Button>
+        {handoff && (
+          <ClaudeHandoff
+            what="el segmento"
+            disabled={!note.trim() || busy}
+            via={{
+              prompt: () => handoff(note.trim()).prompt(),
+              paste: async (reply) => setResult(await handoff(note.trim()).paste(reply)),
+            }}
+          />
+        )}
         {error && <p className="text-neg">{error}</p>}
         {result && (
           <div className="space-y-1 rounded-md bg-paper p-2">
@@ -1076,6 +1110,9 @@ function ReviewBox({ review, onReview }: { review?: ReviewState; onReview: (() =
             </div>
           )}
         </div>
+      )}
+      {review?.handoff && !review.loading && !review.result && (
+        <ClaudeHandoff title="Revisar con IA" what={`la revisión ${review.what === "clip" ? "del clip" : "de la imagen"}`} via={review.handoff.via} attachments={review.handoff.attachments} />
       )}
       {onReview && !review?.loading && (
         <button type="button" onClick={onReview} className="font-semibold text-muted hover:text-ink">

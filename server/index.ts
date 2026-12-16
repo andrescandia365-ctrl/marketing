@@ -22,23 +22,23 @@ import {
   writeSceneCode,
   writeMascotCode,
   writeStillText,
-  backgroundPrompts,
+  backgroundPromptsTask,
   currentWriter,
-  lyricElements,
-  lyricIdeas,
-  lyricPlates,
+  lyricElementsTask,
+  lyricIdeasTask,
+  lyricPlatesTask,
   motionTask,
   reviseMotionTask,
   brandFromSite,
-  productShot,
+  productShotTask,
   reviewMotionTask,
   listModels,
   testModel,
   claudeEfforts,
-  referenceSheet,
-  reviewPicture,
-  segmentEdit,
-  secondLines,
+  referenceSheetTask,
+  reviewPictureTask,
+  segmentEditTask,
+  secondLinesTask,
   boardTask,
   hookElementsTask,
   hookVariantsTask,
@@ -53,7 +53,7 @@ import {
   taskPrompt,
   PasteError,
   type WriterTask,
-  teardownAd,
+  teardownTask,
   nameScreen,
 } from "./claude.ts";
 import { readDevice, SCREEN_DEVICES } from "../shared/screenBatch.ts";
@@ -109,7 +109,7 @@ import { changesThings } from "../shared/mcp.ts";
 import { listSkills, loadSkills, zipSkill } from "./skills.ts";
 import { ChatIdSchema, ChatMessageSchema, ChatRequestSchema, SkillIdSchema, chatCopyText } from "../shared/chat.ts";
 import { startVideo, videoFile, videoStatus } from "./media/videoJobs.ts";
-import { addEpisode, draftEpisode, episodesView } from "./episodes.ts";
+import { addEpisode, draftEpisodeTask, episodesView } from "./episodes.ts";
 import { ENTRY_MAX, EpisodeError, SUMMARY_MAX } from "../shared/episodes.ts";
 import { CastMemberSchema, PUPPET_MAX_LAYERS, PUPPET_ROLES, PuppetPlaceSchema, SeriesFieldsSchema, TextStyleSchema } from "../shared/series.ts";
 import {
@@ -807,16 +807,17 @@ app.put("/api/motion/kicks", async (c) => {
 
 // A reference sheet (character girl/boy, or place) for the series' cast. People are adults only.
 app.post("/api/sheet", async (c) => {
-  const { series, template, details, age } = z
+  const { series, template, details, age, handoff } = z
     .object({
       series: z.string(),
       template: z.enum(SHEET_TEMPLATES),
       details: z.record(z.string(), z.string().max(400)),
       age: z.number().int().max(90).default(25),
+      handoff: HandoffField,
     })
     .parse(await c.req.json());
   if (template !== "place" && age < 18) throw new SeriesError("Los personajes son siempre adultos (18 o más).");
-  if (demo()) {
+  const sample = () => {
     const name = details.nombre?.trim() || (template === "place" ? "Lugar" : template === "puppet" ? "Personaje 3D" : template === "girl" ? "Ella" : "Él");
     const who =
       template === "place"
@@ -824,7 +825,7 @@ app.post("/api/sheet", async (c) => {
         : template === "puppet"
           ? `a stylized 3D-look character: ${details["qué es"] || "a friendly talking yerba mate package"}, soft rounded shapes, matte materials`
           : `an invented ${template === "girl" ? "woman" : "man"}, ${age} years old`;
-    return c.json({
+    return {
       name,
       identity: who,
       sheetPrompt: `${template === "puppet" ? "Stylized 3D-look" : "Photorealistic"} reference sheet of ${who}, 16:9, plain ${template === "puppet" ? "flat mid-grey" : "light-grey"} background, no text.`,
@@ -837,84 +838,80 @@ app.post("/api/sheet", async (c) => {
         template === "puppet"
           ? "Hoja de muestra: sin clave de IA. Hacé «Para el títere» en Grok, después Segmentos → cabeza, cuerpo, brazos, boca y ojos → Descargar todo, y subí las capas en la tarjeta (Títere 3D). Si querés, sumá de la hoja las bocas A, O y E, las caras y el cuerpo de 3/4 y de perfil como Partes sueltas."
           : "Hoja de muestra: sin clave de IA.",
-      demo: true,
-    });
-  }
-  return c.json({ ...(await referenceSheet(series, template, details, age)), demo: false });
+    };
+  };
+  return c.json(await viaWriter(handoff, () => referenceSheetTask(series, template, details, age), sample, (r) => r));
 });
 
 // E-commerce: the prompt for the episode's product, clean, to cut out in the tool.
 app.post("/api/product-shot", async (c) => {
-  const { brief } = z.object({ brief: BriefSchema }).parse(await c.req.json());
-  if (demo()) {
+  const { brief, handoff } = z.object({ brief: BriefSchema, handoff: HandoffField }).parse(await c.req.json());
+  const sample = () => {
     const name = brief.product.split(/[,.:]/)[0].trim() || "Producto";
-    return c.json({
+    return {
       name,
       identity: `${name.toLowerCase()}, clean and new`,
       prompt: `${name}, the product alone, whole and centred, front three-quarter view, on a plain light-grey seamless background, soft even studio light, sharp edges, nothing else in frame, no text, no logo`,
       note: "Prompt de muestra: sin clave de IA.",
-      demo: true,
-    });
-  }
-  return c.json({ ...(await productShot(brief)), demo: false });
+    };
+  };
+  return c.json(await viaWriter(handoff, () => productShotTask(brief), sample, (r) => r));
 });
 
 // One object changed in a shot's image with the tool's segments. Watermarks are never a target.
 const WATERMARK = /marca de agua|watermark|logo de grok|firma de la ia|metadat/i;
 app.post("/api/shot/segment", async (c) => {
-  const { brief, shot, note } = z
-    .object({ brief: BriefSchema, shot: z.preprocess((s) => (s && typeof s === "object" ? { timeline: [], screenAt: "", ...s } : s), ShotWireSchema).transform((shot) => normalizeShot(shot, ANY_LENGTH)), note: z.string().trim().min(1).max(500) })
+  const { brief, shot, note, handoff } = z
+    .object({ brief: BriefSchema, shot: z.preprocess((s) => (s && typeof s === "object" ? { timeline: [], screenAt: "", ...s } : s), ShotWireSchema).transform((shot) => normalizeShot(shot, ANY_LENGTH)), note: z.string().trim().min(1).max(500), handoff: HandoffField })
     .parse(await c.req.json());
   if (WATERMARK.test(note)) {
     throw new WriterError("Eso no: los segmentos no se usan para tapar ni borrar la marca de agua o la identificación de la IA.");
   }
-  if (demo()) {
-    return c.json({ select: `Lo que dice la nota: ${note}`, prompt: `Change only the selected area: ${note}. Keep everything else exactly as it is.`, note: "Ejemplo: sin clave de IA.", demo: true });
-  }
-  return c.json({ ...(await segmentEdit(brief, shot, note)), demo: false });
+  const sample = () => ({ select: `Lo que dice la nota: ${note}`, prompt: `Change only the selected area: ${note}. Keep everything else exactly as it is.`, note: "Ejemplo: sin clave de IA." });
+  return c.json(await viaWriter(handoff, () => segmentEditTask(brief, shot, note), sample, (r) => r));
 });
 
 // The writer looks at an uploaded image (or a frame of a clip) against its shot. JPEGs come as base64.
 const Jpeg = z.string().max(3_000_000);
 app.post("/api/review", async (c) => {
-  const { brief, shot, setups, picture, refs } = z
+  const { brief, shot, setups, picture, refs, handoff } = z
     .object({
       brief: BriefSchema,
       shot: z.object({ title: z.string(), action: z.string(), prompt: z.string(), what: z.enum(["image", "clip"]) }),
       setups: z.array(z.object({ name: z.string(), identity: z.string() })).max(14),
       picture: Jpeg,
       refs: z.array(z.object({ label: z.string().max(200), jpeg: Jpeg })).max(3),
+      handoff: HandoffField,
     })
     .parse(await c.req.json());
-  if (demo()) {
-    return c.json({
-      checks: [{ item: "Modo de muestra", pass: true, note: "Sin clave de IA, la revisión es un ejemplo: no miró la imagen." }],
-      fixPrompt: "",
-      demo: true,
-    });
-  }
-  return c.json({ ...(await reviewPicture(brief, shot, setups, picture, refs)), demo: false });
+  const sample = () => ({
+    checks: [{ item: "Modo de muestra", pass: true, note: "Sin clave de IA, la revisión es un ejemplo: no miró la imagen. Con «Con claude.ai» la hacés en claude.ai." }],
+    fixPrompt: "",
+  });
+  return c.json(await viaWriter(handoff, () => reviewPictureTask(brief, shot, setups, picture, refs), sample, (r) => r));
 });
 
 // "Analizar un anuncio que funciona": the vision model tears a reference ad down into its structure. The picture is
 // used for this request only (never saved, never sent to an image generator); the answer is the written teardown.
 app.post("/api/reference/teardown", async (c) => {
-  const { series, picture, note } = z
+  const { series, picture, note, handoff } = z
     .object({
       series: z.string().regex(/^[a-z0-9-]{1,40}$/).nullable().default(null),
       picture: Jpeg.min(100, "Falta la imagen del anuncio."),
       note: z.string().max(400).default(""),
+      handoff: HandoffField,
     })
     .parse(await c.req.json());
-  if (demo()) {
-    return c.json({
-      reference: null,
-      note: "Para desarmar un anuncio hace falta una IA que mire imágenes: cargá una clave en Modelos (Claude, o un modelo de visión). Sin clave, la app no inventa un análisis.",
-      demo: true as const,
-    });
-  }
-  const raw = await teardownAd(series && getSeries(series) ? series : null, picture, note);
-  return c.json({ reference: normalizeReference(raw, new Date().toISOString().slice(0, 10), note), note: "", demo: false as const });
+  const sample = () => ({
+    reference: null,
+    note: "Para desarmar un anuncio hace falta una IA que mire imágenes: cargá una clave en Modelos, o copiá el pedido y pegalo en claude.ai con la imagen. Sin eso, la app no inventa un análisis.",
+  });
+  return c.json(
+    await viaWriter(handoff, () => teardownTask(series && getSeries(series) ? series : null, picture, note), sample, (raw) => ({
+      reference: normalizeReference(raw, new Date().toISOString().slice(0, 10), note),
+      note: "",
+    })),
+  );
 });
 
 // "Que la IA las nombre": the vision model names one real screenshot (name, what it shows, device). One per request.
@@ -991,11 +988,11 @@ app.use("/api/episodes", onlyHere("El registro de episodios se cambia solo desde
 app.use("/api/episodes/*", onlyHere("El registro de episodios se cambia solo desde la app en esta compu."));
 app.get("/api/episodes", (c) => c.json({ ...episodesView(), demo: demo() }));
 app.post("/api/episodes/draft", async (c) => {
-  const { summary } = z.object({ summary: z.string().trim().min(1).max(SUMMARY_MAX) }).parse(await c.req.json());
-  if (demo()) {
-    return c.json({ error: "Para pasar un resumen a la plantilla hace falta una IA conectada: cargá una clave en Modelos. Mientras, podés escribir la ficha a mano." }, 400);
+  const { summary, handoff } = z.object({ summary: z.string().trim().min(1).max(SUMMARY_MAX), handoff: HandoffField }).parse(await c.req.json());
+  if (!handoff && demo()) {
+    return c.json({ error: "Para pasar un resumen a la plantilla hace falta una IA conectada: cargá una clave en Modelos, o usá «Con claude.ai»: copiás el prompt y pegás la respuesta. Mientras, podés escribir la ficha a mano." }, 400);
   }
-  return c.json({ ...(await draftEpisode(summary)), demo: false });
+  return c.json(await viaWriter(handoff, () => draftEpisodeTask(summary), () => ({}), (r) => r));
 });
 app.post("/api/episodes", async (c) => {
   const { entry } = z.object({ entry: z.string().min(1).max(ENTRY_MAX), ok: z.literal(true) }).parse(await c.req.json());
@@ -1470,34 +1467,35 @@ app.post("/api/voice/words", async (c) => {
   return c.json({ words: heard.words, duration: heard.duration });
 });
 
-const LyricRequest = z.object({ series: z.string(), title: z.string().default(""), artist: z.string().default(""), lines: z.array(z.string()).min(1).max(400) });
+const LyricRequest = z.object({ series: z.string(), title: z.string().default(""), artist: z.string().default(""), lines: z.array(z.string()).min(1).max(400), handoff: HandoffField });
 
 app.post("/api/lyrics/ideas", async (c) => {
-  const { series, title, artist, lines } = LyricRequest.parse(await c.req.json());
-  if (demo()) {
-    // Sample mode: the longest word of every other line stands out.
+  const { series, title, artist, lines, handoff } = LyricRequest.parse(await c.req.json());
+  // Sample mode: the longest word of every other line stands out.
+  const sample = () => {
     const keywords = lines
       .map((l, line) => ({ line, words: [l.split(/\s+/).sort((a, b) => b.length - a.length)[0] ?? ""] }))
       .filter((k, i) => i % 2 === 0 && k.words[0].length >= 4);
-    return c.json({ palette: DEFAULT_LYRIC_STYLE.palette, mood: "calm", keywords, note: "Ideas de muestra: sin clave de IA.", demo: true });
-  }
-  const ideas = await lyricIdeas(series, title, artist, lines);
-  return c.json({ ...cleanIdeas(ideas, DEFAULT_LYRIC_STYLE), keywords: ideas.keywords, note: ideas.note, demo: false });
+    return { palette: DEFAULT_LYRIC_STYLE.palette, mood: "calm", keywords, note: "Ideas de muestra: sin clave de IA." };
+  };
+  return c.json(
+    await viaWriter(handoff, () => lyricIdeasTask(series, title, artist, lines), sample, (ideas) => ({ ...cleanIdeas(ideas, DEFAULT_LYRIC_STYLE), keywords: ideas.keywords, note: ideas.note })),
+  );
 });
 
 app.post("/api/lyrics/second", async (c) => {
-  const { series, lines, mode, language, other } = LyricRequest.extend({
+  const { series, lines, mode, language, other, handoff } = LyricRequest.extend({
     mode: z.enum(["romanize", "translate"]),
     language: z.enum(SECOND_LANGUAGES).default("es"),
     other: z.string().trim().max(40).default(""),
   }).parse(await c.req.json());
-  if (demo()) return c.json({ lines, note: "Modo de muestra: sin clave de IA, copié la letra tal cual.", demo: true });
-  return c.json({ ...(await secondLines(series, lines, mode, language, other)), demo: false });
+  const sample = () => ({ lines, note: "Modo de muestra: sin clave de IA, copié la letra tal cual." });
+  return c.json(await viaWriter(handoff, () => secondLinesTask(series, lines, mode, language, other), sample, (r) => r));
 });
 
 app.post("/api/lyrics/elements", async (c) => {
-  const { series, title, artist, lines } = LyricRequest.parse(await c.req.json());
-  if (demo()) {
+  const { series, title, artist, lines, handoff } = LyricRequest.parse(await c.req.json());
+  const sample = () => {
     const motifs = ["heart", "note", "star", "circle"] as const;
     const motions = ["pulse", "enter", "hold", "leave"] as const;
     const places = ["top", "left", "right", "top"] as const;
@@ -1510,52 +1508,44 @@ app.post("/api/lyrics/elements", async (c) => {
       line,
       seconds: 3,
     }));
-    return c.json({ elements: cleanElements({ elements }, lines.length), note: "Elementos de muestra: sin clave de IA.", demo: true });
-  }
-  const raw = await lyricElements(series, title, artist, lines);
-  return c.json({ elements: cleanElements(raw, lines.length), note: raw.note, demo: false });
+    return { elements: cleanElements({ elements }, lines.length), note: "Elementos de muestra: sin clave de IA." };
+  };
+  return c.json(await viaWriter(handoff, () => lyricElementsTask(series, title, artist, lines), sample, (raw) => ({ elements: cleanElements(raw, lines.length), note: raw.note })));
 });
 
 app.post("/api/lyrics/plates", async (c) => {
-  const { series, title, artist, lines, note, plates } = LyricRequest.extend({
+  const { series, title, artist, lines, note, plates, handoff } = LyricRequest.extend({
     note: z.string().max(2000).default(""),
     plates: z
       .array(z.object({ title: z.string(), from: z.number(), to: z.number(), look: z.string(), motif: z.string() }))
       .max(12)
       .default([]),
   }).parse(await c.req.json());
-  if (demo()) {
-    return c.json({
-      plates: buildPlates("", lines),
-      idea: "Dirección de muestra: sin clave de IA, una placa cada cuatro líneas.",
-      note: "",
-      demo: true,
-    });
-  }
-  const raw = await lyricPlates(series, title, artist, lines, note, plates);
-  return c.json({ plates: cleanPlates(raw.plates, lines), idea: raw.idea, note: raw.note, demo: false });
+  const sample = () => ({ plates: buildPlates("", lines), idea: "Dirección de muestra: sin clave de IA, una placa cada cuatro líneas.", note: "" });
+  return c.json(
+    await viaWriter(handoff, () => lyricPlatesTask(series, title, artist, lines, note, plates), sample, (raw) => ({ plates: cleanPlates(raw.plates, lines), idea: raw.idea, note: raw.note })),
+  );
 });
 
 app.post("/api/lyrics/backgrounds", async (c) => {
-  const { series, title, lines, tool, palette, mood, format } = LyricRequest.extend({
+  const { series, title, lines, tool, palette, mood, format, handoff } = LyricRequest.extend({
     tool: z.string(),
     palette: z.array(z.string()),
     mood: z.string(),
     format: z.enum(["vertical", "horizontal"]),
   }).parse(await c.req.json());
-  if (demo()) {
+  const sample = () => {
     const look = `soft out-of-focus ${mood === "lively" ? "swirling" : "drifting"} light in the colours ${palette.join(", ")}, no people, no text`;
-    return c.json({
+    return {
       prompts: [
         { title: "Estrofas: humo de color", image: `Colored smoke hanging in the dark, ${look}.`, video: "The smoke drifts slowly and folds into itself, seamless loop, static camera.", seconds: 10 },
         { title: "Estribillo: luz en el agua", image: `Light rippling on water seen from above, ${look}.`, video: "Ripples spread and glow brighter, slow continuous motion, seamless loop.", seconds: 10 },
         { title: "Final: tela al viento", image: `Thin fabric floating in warm light, ${look}.`, video: "The fabric billows gently in slow motion, seamless loop, no cuts.", seconds: 10 },
       ],
       note: "Prompts de muestra: sin clave de IA.",
-      demo: true,
-    });
-  }
-  return c.json({ ...(await backgroundPrompts(series, tool, title, lines, { palette, mood }, format)), demo: false });
+    };
+  };
+  return c.json(await viaWriter(handoff, () => backgroundPromptsTask(series, tool, title, lines, { palette, mood }, format), sample, (r) => r));
 });
 
 app.put("/api/projects/:id/video", async (c) => {

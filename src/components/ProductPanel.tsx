@@ -4,12 +4,16 @@ import { useState } from "react";
 import type { ProductShot, Setup } from "../../shared/schema.ts";
 import { CopyButton, type LibraryEntry } from "./ScriptView.tsx";
 import { Button, Field, Notice, Spinner, inputClass } from "./ui.tsx";
+import { ClaudeHandoff } from "./ClaudeHandoff.tsx";
+import type { PromptOnly } from "../../shared/handoff.ts";
 
 type Props = {
   toolName: string;
   setups: Setup[];
   products: LibraryEntry[];
   onWrite: () => Promise<ProductShot | null>;
+  // With no AI key: the same prompt by copy and paste with claude.ai.
+  handoff?: { prompt: () => Promise<PromptOnly>; paste: (reply: string) => Promise<ProductShot> } | null;
   onSave: (setup: Setup, image: Blob) => Promise<void>;
 };
 
@@ -27,7 +31,7 @@ async function hasTransparency(file: Blob): Promise<boolean> {
   return false;
 }
 
-export function ProductPanel({ toolName, setups, products, onWrite, onSave }: Props) {
+export function ProductPanel({ toolName, setups, products, onWrite, onSave, handoff }: Props) {
   const [shot, setShot] = useState<ProductShot | null>(null);
   const [busy, setBusy] = useState<null | "write" | "save">(null);
   const [linked, setLinked] = useState("");
@@ -38,7 +42,10 @@ export function ProductPanel({ toolName, setups, products, onWrite, onSave }: Pr
     setMessage(null);
     const result = await onWrite();
     setBusy(null);
-    if (!result) return;
+    if (result) take(result);
+  }
+
+  function take(result: ProductShot) {
     setShot(result);
     const words = result.name.toLowerCase().split(/\s+/).filter((w) => w.length > 3);
     setLinked(setups.find((s) => words.some((w) => s.name.toLowerCase().includes(w)))?.id ?? "");
@@ -88,8 +95,15 @@ export function ProductPanel({ toolName, setups, products, onWrite, onSave }: Pr
         </div>
       )}
       <Button variant="secondary" onClick={write} disabled={busy !== null}>
-        {busy === "write" ? <Spinner /> : null} {shot ? "Escribir otro prompt" : "Escribir el prompt del producto"}
+        {busy === "write" ? <Spinner /> : null} {handoff ? "Ver un ejemplo" : shot ? "Escribir otro prompt" : "Escribir el prompt del producto"}
       </Button>
+      {handoff && (
+        <ClaudeHandoff
+          what="el prompt del producto"
+          disabled={busy !== null}
+          via={{ prompt: handoff.prompt, paste: async (reply) => take(await handoff.paste(reply)) }}
+        />
+      )}
       {shot && (
         <div className="space-y-3">
           <div className="grid gap-2 sm:grid-cols-2">

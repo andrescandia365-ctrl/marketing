@@ -42,6 +42,7 @@ import { MetaphorBatchButton, MetaphorPanel, type MetaphorTools } from "./Metaph
 import { Button, inputClass } from "./ui.tsx";
 import { MASCOT_ASSET } from "../../shared/mascot.ts";
 import { isMetaphorAsset } from "../../shared/metaphor.ts";
+import { NO_VOICE_KEY_SHORT } from "../../shared/noKey.ts";
 
 const smallInput = inputClass.replace("w-full", "");
 
@@ -429,12 +430,13 @@ export function MotionSceneList({ script, scenes, selected, setSelected, seek, v
                         </Button>
                       </>
                     )}
-                    {piece.voice === "generated" ? (
-                      <Button variant="secondary" className="px-2 py-1 text-xs" disabled={!voiceAvailable || busy !== null} onClick={() => generateVoice(raw)}>
+                    {piece.voice === "generated" && voiceAvailable ? (
+                      <Button variant="secondary" className="px-2 py-1 text-xs" disabled={busy !== null} onClick={() => generateVoice(raw)}>
                         {voice ? "Generar de nuevo" : "Generar voz"}
                       </Button>
                     ) : (
                       <>
+                        {piece.voice === "generated" && <span className="w-full text-xs text-muted">{NO_VOICE_KEY_SHORT}</span>}
                         <Recorder line={raw.voice} onDone={(blob) => keepVoice(s.id, blob, `voz-${s.id}.webm`)} />
                         <input type="file" accept="audio/*" aria-label="Subir voz" className="text-xs" onChange={(e) => e.target.files?.[0] && keepVoice(s.id, e.target.files[0], e.target.files[0].name)} />
                       </>

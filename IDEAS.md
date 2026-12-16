@@ -525,6 +525,12 @@ las rutas locales (Modelos, marca desde la web) solo respondan a la app en esta 
 - **Respuestas (4 Oct 2026):** 1, los dos (A y B); 2, A y B; 3, por toma. Falta el "go".
 - **Orden propuesto:** 40 (sin narrador) → 39 A y B (ElevenLabs) → 38 (sonido por toma) → 37 A y B (storyboard dibujado). Los tres primeros tocan la voz y el sonido, así que van juntos.
 
+### 81. Toda la app sin clave (16 Dic 2026) — **Construido**
+- **De dónde salió:** preguntaste si la app anda sin clave de API, como un armador de prompts, y dijiste que todo tiene que poder usarse así.
+- **Qué hay:** los 11 pedidos a la IA que todavía pedían clave ahora tienen el recuadro «Con claude.ai», como el resto: la revisión de la imagen o el clip que subís, «Cambiar un solo objeto», el producto recortado, la hoja de personaje o lugar, «Desarmar el anuncio», los episodios del playbook y, en los videos de letra, la segunda línea, las ideas de colores, los elementos, las placas y los prompts del fondo. Los que miran imágenes dicen cuáles adjuntar en claude.ai y en qué orden, y dejan bajarlas.
+- **Lo que no puede hacer un chat:** generar voz y escuchar audio. Sin la clave de OpenAI cada botón dice qué hacer en su lugar: grabar o subir la voz (o que la diga Grok), sincronizar tocando o con un .lrc, cortar la narración en las pausas, pegar la transcripción.
+- **Arriba de todo** el aviso pasó de «Modo de muestra» a «Modo sin clave» y explica cómo se usa.
+
 ### 80. Lista para producir en Ubuntu (12 Dic 2026) — **Construido**
 - **De dónde salió:** pediste terminar la app y dejarla lista para producir, ignorando «nada de funciones nuevas». Corre en tu notebook con Ubuntu.
 - **Qué hay:**

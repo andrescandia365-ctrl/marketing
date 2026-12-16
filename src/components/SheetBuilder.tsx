@@ -3,7 +3,9 @@
 import { useState } from "react";
 import type { Sheet, SheetTemplate } from "../../shared/schema.ts";
 import { castRef, seriesId as slug, type CastMember } from "../../shared/series.ts";
-import { api } from "../lib/api.ts";
+import { askPrompt, asks, sendAsk } from "../lib/api.ts";
+import { useNoKey } from "../lib/keyState.ts";
+import { ClaudeHandoff } from "./ClaudeHandoff.tsx";
 import { CopyButton } from "./ScriptView.tsx";
 import { Button, Field, Notice, Segmented, Spinner, inputClass } from "./ui.tsx";
 
@@ -43,13 +45,14 @@ export function SheetBuilder({ seriesId, place, cast, member, onAdd, onClose }: 
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const noKey = useNoKey();
   const fields = place ? PLACE_FIELDS : template === "puppet" ? PUPPET_FIELDS : PERSON_FIELDS;
 
   async function write() {
     setBusy(true);
     setError("");
     try {
-      setSheet(await api.sheet(seriesId, template, details, age));
+      setSheet(await sendAsk(asks.sheet(seriesId, template, details, age)));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -154,8 +157,18 @@ export function SheetBuilder({ seriesId, place, cast, member, onAdd, onClose }: 
             : "Frente, tres cuartos, perfil y espalda; la cara de cerca con expresiones; detalles de joyas, manos y tela. Siempre un adulto inventado, sin parecido a nadie real, sin poses ni ropa sexualizada."}
       </p>
       <Button variant="secondary" onClick={write} disabled={busy}>
-        {busy ? <Spinner /> : null} {sheet ? "Escribir otra" : "Escribir la hoja"}
+        {busy ? <Spinner /> : null} {noKey ? "Ver un ejemplo" : sheet ? "Escribir otra" : "Escribir la hoja"}
       </Button>
+      {noKey && (
+        <ClaudeHandoff
+          what="la hoja"
+          disabled={busy}
+          via={{
+            prompt: () => askPrompt(asks.sheet(seriesId, template, details, age)),
+            paste: async (reply) => setSheet(await sendAsk(asks.sheet(seriesId, template, details, age), reply)),
+          }}
+        />
+      )}
       {error && <Notice tone="error">{error}</Notice>}
       {sheet && (
         <div className="space-y-2 text-xs">

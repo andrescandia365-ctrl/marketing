@@ -44,8 +44,9 @@ export function AdsSection({ brief, setBrief, status, currentSeries, setSection,
         <span className="text-xs text-muted">La misma serie (biblia, elenco, estilo de texto) que Playbook; el perfil de oferta se guarda por serie.</span>
       </div>
       {status && !status.writer && (
-        <Notice tone="warn">
-          <b>Modo de muestra.</b> Sin clave de IA, los hooks, meats y CTAs son ejemplos fijos y la revisión solo mira largo y repetidos. Cargá una clave en{" "}
+        <Notice tone="info">
+          <b>Modo sin clave.</b> Los hooks, meats, CTAs, la revisión y los textos para la plataforma se piden con «Con claude.ai»: copiás
+          el pedido, lo pegás en claude.ai y pegás la respuesta. Sin pegar nada, son ejemplos fijos. Para que la app lo haga sola, cargá una clave en{" "}
           <button type="button" className="font-semibold underline" onClick={() => setShowModels(true)}>
             Modelos
           </button>
