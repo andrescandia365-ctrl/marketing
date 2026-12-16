@@ -1,6 +1,6 @@
 // The two API providers, xAI (Grok Imagine) and fal.ai, as plain fetch calls. Shapes come from their docs
 // (docs.x.ai images/videos REST reference; fal.ai queue docs); see modelos-api.md for what was checked when.
-import { falImageInput, falVideoInput, xaiVideoBody, type Aspect, type VideoRequest } from "../../shared/mediaModels.ts";
+import { falImageInput, falVideoInput, imageAspectRatio, xaiVideoBody, type ImageAspect, type VideoRequest } from "../../shared/mediaModels.ts";
 import { mediaKey } from "./catalog.ts";
 
 const XAI = "https://api.x.ai/v1";
@@ -46,11 +46,11 @@ async function toDataUrl(url: string): Promise<string> {
 
 // ── Images ───────────────────────────────────────────────────────────────────────────────
 
-export async function xaiImage(model: string, prompt: string, aspect: Aspect): Promise<string> {
+export async function xaiImage(model: string, prompt: string, aspect: ImageAspect): Promise<string> {
   const res = await fetch(`${XAI}/images/generations`, {
     method: "POST",
     headers: { Authorization: `Bearer ${keyOrThrow("xai")}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ model, prompt, n: 1, aspect_ratio: aspect === "vertical" ? "9:16" : "16:9", response_format: "b64_json" }),
+    body: JSON.stringify({ model, prompt, n: 1, aspect_ratio: imageAspectRatio(aspect), response_format: "b64_json" }),
   });
   const body = await readJson(res);
   if (!res.ok) throw new Error(keyProblem("xai", res.status, body) ?? `xAI: ${errorText(body, res.statusText)}`);
@@ -86,7 +86,7 @@ async function falRun(model: string, input: Record<string, unknown>, timeoutMs: 
   throw new Error("fal.ai tardó demasiado. Probá de nuevo.");
 }
 
-export async function falImage(model: string, prompt: string, aspect: Aspect): Promise<string> {
+export async function falImage(model: string, prompt: string, aspect: ImageAspect): Promise<string> {
   const result = await falRun(model, falImageInput(model, prompt, aspect), 3 * 60_000);
   const url = (result.images as { url?: string }[] | undefined)?.[0]?.url;
   if (!url) throw new Error("fal.ai no devolvió ninguna imagen.");

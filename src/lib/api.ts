@@ -162,6 +162,42 @@ export const asks = {
     round: number,
     earlier: string,
   ) => writerAsk<{ review: MotionReview } & Demo>("/api/motion/review", { brief, scenes, facts, sheets, round, earlier }),
+  // The rest of the writer's jobs, so every one of them also works by copy and paste (idea 81). A request that looks at
+  // pictures answers its prompt with `attach`: the pictures to attach in claude.ai, in order.
+  sheet: (series: string, template: SheetTemplate, details: Record<string, string>, age: number) =>
+    writerAsk<Sheet & Demo>("/api/sheet", { series, template, details, age }),
+  productShot: (brief: Brief) => writerAsk<ProductShot & Demo>("/api/product-shot", { brief }),
+  segmentEdit: (brief: Brief, shot: Shot, note: string) => writerAsk<SegmentEdit & Demo>("/api/shot/segment", { brief, shot, note }),
+  review: (
+    brief: Brief,
+    shot: { title: string; action: string; prompt: string; what: "image" | "clip" },
+    setups: { name: string; identity: string }[],
+    picture: string,
+    refs: { label: string; jpeg: string }[],
+  ) => writerAsk<ImageReview & Demo>("/api/review", { brief, shot, setups, picture, refs }),
+  teardownAd: (series: string | null, picture: string, note: string) =>
+    writerAsk<{ reference: Reference | null; note: string } & Demo>("/api/reference/teardown", { series, picture, note }),
+  draftEpisode: (summary: string) => writerAsk<{ n: number; entry: string } & Demo>("/api/episodes/draft", { summary }),
+  lyricIdeas: (series: string, title: string, artist: string, lines: string[]) =>
+    writerAsk<{ palette: string[]; mood: "calm" | "lively"; keywords: { line: number; words: string[] }[]; note: string } & Demo>(
+      "/api/lyrics/ideas",
+      { series, title, artist, lines },
+    ),
+  secondLines: (series: string, lines: string[], mode: "romanize" | "translate", language: SecondLanguage = "es", other = "") =>
+    writerAsk<{ lines: string[]; note: string } & Demo>("/api/lyrics/second", { series, lines, mode, language, other }),
+  lyricElements: (series: string, title: string, artist: string, lines: string[]) =>
+    writerAsk<{ elements: Omit<LyricElement, "id" | "slot">[]; note: string } & Demo>("/api/lyrics/elements", { series, title, artist, lines }),
+  lyricPlates: (series: string, title: string, artist: string, lines: string[], note: string, plates: LyricPlate[]) =>
+    writerAsk<{ plates: LyricPlate[]; idea: string; note: string } & Demo>("/api/lyrics/plates", { series, title, artist, lines, note, plates }),
+  lyricBackgrounds: (
+    series: string,
+    tool: string,
+    title: string,
+    lines: string[],
+    style: { palette: string[]; mood: string },
+    format: "vertical" | "horizontal",
+  ) =>
+    writerAsk<BackgroundPrompts & Demo>("/api/lyrics/backgrounds", { series, tool, title, lines, palette: style.palette, mood: style.mood, format }),
 };
 // Runs the request: on the writer (or the sample), or with `reply` as the answer pasted from claude.ai.
 export const sendAsk = <T>(ask: WriterAsk<T>, reply?: string) =>
@@ -338,6 +374,9 @@ export const api = {
     sendAsk(asks.rewriteShot(brief, story, board, index, note), reply),
   image: (provider: string, prompt: string, style: string, aspect: Brief["format"], beat: string, look = "") =>
     call<{ dataUrl: string }>("/api/image", { provider, prompt, style, aspect, beat, look }),
+  // A whole prompt (Imagen fija, Estáticos, metaphors), sent as it is with the app's guardrails.
+  imageReady: (provider: string, prompt: string, aspect: "vertical" | "horizontal" | "square") =>
+    call<{ dataUrl: string }>("/api/image", { provider, prompt, aspect, ready: true }),
   // Clips by API (server/media): start, follow, take the file.
   videoStart: (body: { provider: "xai" | "fal"; model: string; prompt: string; seconds: number; aspect: Brief["format"]; image?: string; audio: boolean; resolution?: "480p" | "720p" | "1080p" }) =>
     call<{ id: string; seconds: number; usd: number }>("/api/video", body),
@@ -371,8 +410,7 @@ export const api = {
   replacePuppet: (seriesId: string, castId: string, layers: { role: string; name: string; png: string }[]) =>
     call<{ member: CastMember; series: SeriesInfo[] }>(`/api/series/${enc(seriesId)}/cast/${enc(castId)}/puppet`, { layers }, "PUT"),
   // "Analizar un anuncio que funciona": the picture goes for this request only; the answer is the written teardown.
-  teardownAd: (series: string | null, picture: string, note: string) =>
-    call<{ reference: Reference | null; note: string; demo: boolean }>("/api/reference/teardown", { series, picture, note }),
+  teardownAd: (series: string | null, picture: string, note: string) => sendAsk(asks.teardownAd(series, picture, note)),
   brandFromWeb: (url: string, series: string | null, type?: SeriesType) =>
     call<BrandFromWeb>("/api/brand/from-web", { url, series: series ?? undefined, type, own: true }),
   arrangePuppet: (seriesId: string, castId: string, layers: Pick<PuppetLayer, "file" | "role" | "pivot" | "place">[]) =>
@@ -493,7 +531,7 @@ export const api = {
   saveDemucsBin: (bin: string | null) => call<{ demucs: DemucsStatus; ffmpeg: boolean }>("/api/tools/demucs", { bin }, "PUT"),
   // "Episodios estudiados": PLAYBOOK.md §2.6 (only answers from this computer).
   episodes: () => call<EpisodesView & Demo>("/api/episodes"),
-  draftEpisode: (summary: string) => call<{ n: number; entry: string } & Demo>("/api/episodes/draft", { summary }),
+  draftEpisode: (summary: string) => sendAsk(asks.draftEpisode(summary)),
   addEpisode: (entry: string) => call<{ n: number; record: "recorded" | "patched" | "left"; view: EpisodesView }>("/api/episodes", { entry, ok: true }),
   // Modelos (only answers from this computer).
   settings: () => call<SettingsView>("/api/settings"),
@@ -599,46 +637,14 @@ export const api = {
     if (!res.ok) throw new Error(data.error ?? `Falló el pedido (${res.status}).`);
     return data as { levels: (number | null)[] };
   },
-  lyricIdeas: (series: string, title: string, artist: string, lines: string[]) =>
-    call<{ palette: string[]; mood: "calm" | "lively"; keywords: { line: number; words: string[] }[]; note: string } & Demo>(
-      "/api/lyrics/ideas",
-      { series, title, artist, lines },
-    ),
+  lyricIdeas: (series: string, title: string, artist: string, lines: string[]) => sendAsk(asks.lyricIdeas(series, title, artist, lines)),
   secondLines: (series: string, lines: string[], mode: "romanize" | "translate", language: SecondLanguage = "es", other = "") =>
-    call<{ lines: string[]; note: string } & Demo>("/api/lyrics/second", { series, lines, mode, language, other }),
-  lyricElements: (series: string, title: string, artist: string, lines: string[]) =>
-    call<{ elements: Omit<LyricElement, "id" | "slot">[]; note: string } & Demo>("/api/lyrics/elements", {
-      series,
-      title,
-      artist,
-      lines,
-    }),
+    sendAsk(asks.secondLines(series, lines, mode, language, other)),
+  lyricElements: (series: string, title: string, artist: string, lines: string[]) => sendAsk(asks.lyricElements(series, title, artist, lines)),
   lyricPlates: (series: string, title: string, artist: string, lines: string[], note: string, plates: LyricPlate[]) =>
-    call<{ plates: LyricPlate[]; idea: string; note: string } & Demo>("/api/lyrics/plates", {
-      series,
-      title,
-      artist,
-      lines,
-      note,
-      plates,
-    }),
-  lyricBackgrounds: (
-    series: string,
-    tool: string,
-    title: string,
-    lines: string[],
-    style: { palette: string[]; mood: string },
-    format: "vertical" | "horizontal",
-  ) =>
-    call<BackgroundPrompts & Demo>("/api/lyrics/backgrounds", {
-      series,
-      tool,
-      title,
-      lines,
-      palette: style.palette,
-      mood: style.mood,
-      format,
-    }),
+    sendAsk(asks.lyricPlates(series, title, artist, lines, note, plates)),
+  lyricBackgrounds: (series: string, tool: string, title: string, lines: string[], style: { palette: string[]; mood: string }, format: "vertical" | "horizontal") =>
+    sendAsk(asks.lyricBackgrounds(series, tool, title, lines, style, format)),
   motion: (brief: Brief, target: number | null, layers: number, reply?: string) => sendAsk(asks.motion(brief, target, layers), reply),
   // "Nota del director": sample mode (no AI key) changes nothing.
   // "Que la IA escriba la animación": the same prompt the person copies for Opus, sent to the writer.
@@ -652,17 +658,16 @@ export const api = {
   sceneCode: (prompt: string) => call<{ demo: true } | { demo: false; code: string; note: string }>("/api/motion/code", { prompt }),
   motionRevise: (brief: Brief, script: MotionScript, note: string, layers: number, reply?: string) =>
     sendAsk(asks.motionRevise(brief, script, note, layers), reply),
-  sheet: (series: string, template: SheetTemplate, details: Record<string, string>, age: number) =>
-    call<Sheet & Demo>("/api/sheet", { series, template, details, age }),
-  productShot: (brief: Brief) => call<ProductShot & Demo>("/api/product-shot", { brief }),
-  segmentEdit: (brief: Brief, shot: Shot, note: string) => call<SegmentEdit & Demo>("/api/shot/segment", { brief, shot, note }),
+  sheet: (series: string, template: SheetTemplate, details: Record<string, string>, age: number) => sendAsk(asks.sheet(series, template, details, age)),
+  productShot: (brief: Brief) => sendAsk(asks.productShot(brief)),
+  segmentEdit: (brief: Brief, shot: Shot, note: string) => sendAsk(asks.segmentEdit(brief, shot, note)),
   review: (
     brief: Brief,
     shot: { title: string; action: string; prompt: string; what: "image" | "clip" },
     setups: { name: string; identity: string }[],
     picture: string,
     refs: { label: string; jpeg: string }[],
-  ) => call<ImageReview & Demo>("/api/review", { brief, shot, setups, picture, refs }),
+  ) => sendAsk(asks.review(brief, shot, setups, picture, refs)),
   saveVideo: (id: string, video: Blob, variant?: "vertical" | "horizontal") =>
     upload<{ file: string }>(`/api/projects/${enc(id)}/video${variant ? `?variant=${variant}` : ""}`, video, video.type),
   // The .srt next to a video the browser rendered (same base name); empty text removes it.

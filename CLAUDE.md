@@ -406,7 +406,7 @@ people and politics. The playbook's 75 s ad template does not drive the app.
     9:16 safe zone or over the subtitle floor), shown in MotionChecks.   - With a key, "Que la IA escriba la
     animación" sends the same prompt to `POST /api/motion/code` (`writeSceneCode`; sample mode answers demo).   -
     pieza.md includes the code.   - The writer never picks `code` for a new scene.
-  - Add under Rules (after the Publicidad or explainer bullets): - "Imagen fija" (`brief.piece = "still"`,
+  - "Imagen fija" (`brief.piece = "still"`,
     `StillStudio`, lazy; IDEAS 34 points 3-5, PLAYBOOK §3.2/§5/§7.4): one picture with the pain and the relief.
     Concepts by family (`shared/still.ts`: STILL_FAMILIES, each names pain, relief, touching detail;
     offer/press/testimonial need a real `proof` the person confirms (`proofOk`, press needs its link), else [VERIFY]
@@ -423,7 +423,7 @@ people and politics. The playbook's 75 s ad template does not drive the app.
     de texto": headlines × CTAs × placements (`variantGrid`, MAX_VARIANTS 48) exported in one click as a stored zip
     (`shared/storeZip.ts`) and into the project as fija-NN-<format>.<png|jpg> (`PUT /api/projects/:id/still/:name`,
     `POST .../still/prune`); the picture is media slot 500 (fija-imagen). `stillChecks` gates export (§7.4 static).
-  - En el párrafo de Publicidad, agregar: "«Estáticos» (`StaticsPanel`, carga diferida; `shared/adsStatic.ts`; Imagen
+  - «Estáticos» (`StaticsPanel`, carga diferida; `shared/adsStatic.ts`; Imagen
     fija paso 3): cada hook aprobado como imagen fija. `hookConcept` → `stillImagePrompt` da el prompt para Grok sin
     texto, con lugar libre donde va la frase. La persona sube la imagen a `estaticos/<hookId>-imagen.<ext>`. La app
     pone la frase en pantalla del hook (y opcional el llamado de un CTA aprobado, `ctaId`) con `drawStill`, y exporta
@@ -432,8 +432,8 @@ people and politics. The playbook's 75 s ad template does not drive the app.
     (`staticChecks`) más hook sin aprobar y claim/policy de la revisión. El CSV de la tanda (`campaignCsv`) suma las
     columnas tipo/formato y lista los estáticos de sus hooks después de los videos; `estaticos/estaticos.csv`
     (`staticsCsv`) lista todos. Anda sin clave: los prompts se copian (también todos seguidos) y las imágenes se suben
-    a mano."
-  - Add under Publicidad (or under the explainer craft list): - "Usar como cuerpo o llamado"
+    a mano.
+  - "Usar como cuerpo o llamado"
     (`shared/adsFromExplainer.ts`, `ExplainerToAds` in MotionStudio, `POST /api/ads/:series/pieces/from-explainer`,
     `GET /api/ads/:series/explainers/:project`): a finished explainer's saved render
     (`explainerVideos`/`pickExplainerVideo`: video-final-<format>.mp4 first, else the browser's video-<format>)
@@ -478,7 +478,7 @@ people and politics. The playbook's 75 s ad template does not drive the app.
     face from `expressionFor`, gesture eased in on its beat; `mascotNeeds`, `mascotKey`), frame-exact for renders,
     which stop on a missing or failing mascot (`NO_MASCOT`). "Descargar la hoja de la mascota (PNG)" exports
     `SHEET_SAMPLES` with no words, for Grok as an @ref.
-  - Under Publicidad (or as an idea-65-style bullet) add: - "Que lo diga un personaje" (`shared/adsSpeaker.ts`,
+  - "Que lo diga un personaje" (`shared/adsSpeaker.ts`,
     `SpeakerPanel`, `SpeakerBatch`): each hook/meat/CTA can be said on camera by an invented adult of the cast with an
     approved image (`speakerCandidates`). `speakerPrompt` writes the Grok video prompt with no key: @ref + identity,
     place by series type (`defaultPlace`), one action, locked camera, the series look or `PLAIN_VIDEO`, the line in
@@ -540,6 +540,30 @@ people and politics. The playbook's 75 s ad template does not drive the app.
     shapes, not business facts (the Contradiction example is marked illustrative).
   - Decided: the app runs locally only (no deploy), sound effects are added by hand (no API), no GLB character (the
     code mascot covers it).
+- Ubuntu and production (idea 80):
+  - `iniciar.sh` runs on Ubuntu and the Mac: `--produccion` builds only when the code changed and runs `npm start` on
+    PORT (8787), plain is `npm run dev`, `--acceso` writes a .desktop entry (Exec `--produccion`, with
+    `PLAYBOOK_PAUSA=1` so an error stays readable), `--ia` asks the writer again. It loads nvm, offers ffmpeg with
+    apt (Homebrew on the Mac) and, on Linux with no browser, `snap install chromium`, then opens the browser when the
+    app answers (polled with node's fetch; curl may be missing).
+  - `scripts/browsers.mjs` is where render.mjs and the e2e harness look for a browser (`browserTries`: CHROME_PATH
+    alone, else Chrome, Edge, the Linux binaries in `LINUX_BROWSERS`, Playwright's Chromium, the default) and the
+    help texts by system (`browserHelp`, `ffmpegHelp`; finalRender uses `ffmpegHelp`).
+  - The API answers this computer only (`server/network.ts`, `mayUseApi` on the socket address, middleware on
+    /api/*); `ALLOW_LAN=1` opens it to the local network. `onlyHere` routes stay this computer only either way.
+  - "Generar la imagen" (`GenerateImage.tsx`) in Imagen fija, Estáticos and metaphor scenes sends the prompt the person
+    would copy to an image API (`api.imageReady`: `/api/image` with `ready: true` uses `readyImagePrompt`, which only
+    adds the no-text and no-public-figures guardrails; aspect `square` for metaphors, `imageAspectRatio`) and hands
+    the file to the slot's own upload. Not for a metaphor with cast @refs (that needs Grok's references).
+- Every writer job without a key (idea 81): the routes that only ran on the writer are WriterTasks too (`askTask` in
+  server/claude.ts: `reviewPictureTask`, `productShotTask`, `segmentEditTask`, `referenceSheetTask`, `teardownTask`,
+  `lyricIdeasTask`, `secondLinesTask`, `lyricElementsTask`, `lyricPlatesTask`, `backgroundPromptsTask`;
+  `draftEpisodeTask` in server/episodes.ts) and go through `viaWriter` with `handoff`. A task with pictures puts
+  `attachNote` before its request and answers the prompt with `attach` (the labels, in order); `ClaudeHandoff` lists
+  them with download links (`attachments`; the upload review sends the cast references first, the picture last).
+  `useNoKey` (src/lib/keyState.ts, set by App) tells far components there is no key. What no chat can do (voice,
+  listening) says what to do instead from `shared/noKey.ts` (`NO_VOICE_KEY`, `NO_LISTEN_KEY`); with no voice key a
+  generated-voice line offers the recorder and an upload.
 - Publicidad (Método 50-5-3, `src/components/ads/`, `server/ads*.ts`, `shared/ads.ts`): the second section of the app,
   paid ads next to Playbook's organic content (header toggle). An ad = Hook + Meat + CTA; pieces are written and
   rendered separately and the combination hook × meat × CTA is pure code (`combine`, `varyHook`), never the AI. Per

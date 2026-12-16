@@ -1,9 +1,10 @@
-import { buildImagePrompt } from "../../shared/prompt.ts";
+import type { ImageAspect } from "../../shared/mediaModels.ts";
+import { buildImagePrompt, readyImagePrompt } from "../../shared/prompt.ts";
 
-export type Aspect = "vertical" | "horizontal";
+export type Aspect = ImageAspect;
 
-// look: the series look as one line (lookPhrase), "" with none.
-export type ImageRequest = { prompt: string; style: string; aspect: Aspect; beat: string; look?: string };
+// look: the series look as one line (lookPhrase), "" with none. ready: the prompt is already whole (readyImagePrompt).
+export type ImageRequest = { prompt: string; style: string; aspect: Aspect; beat: string; look?: string; ready?: boolean };
 
 export interface ImageProvider {
   id: string;
@@ -20,6 +21,6 @@ export async function toDataUrl(res: Response): Promise<string> {
 }
 
 // Every prompt gets the same guardrails, whatever the shot says.
-export function guardedPrompt({ prompt, style, look }: ImageRequest): string {
-  return buildImagePrompt(prompt, style, look);
+export function guardedPrompt({ prompt, style, look, ready }: ImageRequest): string {
+  return ready ? readyImagePrompt(prompt) : buildImagePrompt(prompt, style, look);
 }

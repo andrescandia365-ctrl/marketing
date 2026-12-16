@@ -19,6 +19,8 @@ import type { RenderResult } from "../lib/render.ts";
 import type { AudioFile } from "./Audio.tsx";
 import { LyricPreview } from "./LyricPreview.tsx";
 import { Button, Field, Segmented, Spinner, inputClass } from "./ui.tsx";
+import { ClaudeHandoff, type Handoff } from "./ClaudeHandoff.tsx";
+import type { PromptOnly } from "../../shared/handoff.ts";
 
 // Background clips (Grok's or the person's own) play one after the other; each sits in a media slot of the project.
 export type BgClip = { slot: number; url: string; blob: Blob; name: string };
@@ -42,6 +44,9 @@ type VideoTabProps = {
   onClearLayers: () => void;
   onRemoveClip: (slot: number) => void;
   onPrompts: () => Promise<BackgroundPrompts | null>;
+  // With no AI key: the prompts and the ideas by copy and paste with claude.ai.
+  promptsHandoff?: { prompt: () => Promise<PromptOnly>; paste: (reply: string) => Promise<BackgroundPrompts> } | null;
+  ideasHandoff?: Handoff | null;
   busy: string | null;
   projectId: string | null;
   projectsDir: string;
@@ -233,8 +238,16 @@ export function VideoTab(props: VideoTabProps) {
                 disabled={busy !== null || !piece.lines.length}
                 onClick={async () => setPrompts(await props.onPrompts())}
               >
-                {busy === "prompts" ? <Spinner /> : null} Prompts para Grok (fondo en loop)
+                {busy === "prompts" ? <Spinner /> : null} {props.promptsHandoff ? "Ver prompts de ejemplo para Grok" : "Prompts para Grok (fondo en loop)"}
               </Button>
+              {props.promptsHandoff && (
+                <ClaudeHandoff
+                  className="mt-2"
+                  what="los prompts del fondo"
+                  disabled={busy !== null || !piece.lines.length}
+                  via={{ prompt: props.promptsHandoff.prompt, paste: async (reply) => setPrompts(await props.promptsHandoff!.paste(reply)) }}
+                />
+              )}
               {prompts && (
                 <div className="mt-2 space-y-3">
                   {prompts.note && <p className="text-xs text-muted">{prompts.note}</p>}
@@ -273,8 +286,9 @@ export function VideoTab(props: VideoTabProps) {
         )}
 
         <Button variant="secondary" onClick={props.onIdeas} disabled={busy !== null || !piece.lines.length}>
-          {busy === "ideas" ? <Spinner /> : null} Ideas de la IA: colores y palabras clave
+          {busy === "ideas" ? <Spinner /> : null} {props.ideasHandoff ? "Ver ideas de ejemplo" : "Ideas de la IA: colores y palabras clave"}
         </Button>
+        {props.ideasHandoff && <ClaudeHandoff title="Ideas de colores y palabras clave" what="las ideas" disabled={busy !== null || !piece.lines.length} via={props.ideasHandoff} />}
 
         <Field label="Letra" group>
           <div className="space-y-3">

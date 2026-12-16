@@ -15,7 +15,7 @@ import { ProductPanel } from "./ProductPanel.tsx";
 import { CopyButton, DirectionLog, ScriptView, StoryNotes, Timeline, type LibraryEntry } from "./ScriptView.tsx";
 import { SetupsPanel, type SetupIdentityResult } from "./SetupsPanel.tsx";
 import { Button, Lazy, Notice, PieceTitle, Spinner } from "./ui.tsx";
-import { api, askPrompt, asks } from "../lib/api.ts";
+import { api, askPrompt, asks, sendAsk } from "../lib/api.ts";
 import { download, pieceToMarkdown, slug, type LogEntry } from "../lib/markdown.ts";
 import type { ShotMedia } from "../lib/render.ts";
 import type { ProjectFiles } from "../useProject.ts";
@@ -135,6 +135,13 @@ export function ProductionView({
   }
 
   // `reply`: the answer pasted from claude.ai ("Sin clave"); its error shows under its own box.
+  // "Cambiar un solo objeto", on the writer or (reply) from claude.ai.
+  async function segment(index: number, note: string, reply?: string) {
+    const result = await sendAsk(asks.segmentEdit(pieceBrief, board.shots[index], note), reply);
+    addLog({ shot: index, text: `Segmento: “${note}”${result.pasted ? " · respuesta pegada de claude.ai" : ""}`, outcome: result.select });
+    return result;
+  }
+
   async function rewriteShot(index: number, note: string, reply?: string): Promise<boolean> {
     if (!story || !board) return false;
     try {
@@ -306,6 +313,7 @@ export function ProductionView({
                 return null;
               }
             }}
+            handoff={status && !status.writer ? { prompt: () => askPrompt(asks.productShot(pieceBrief)), paste: (reply) => sendAsk(asks.productShot(pieceBrief), reply) } : null}
             onSave={async (setup, image) => {
               await fixSetup(setup, "product", image);
               addLog({ text: `Producto recortado: ${setup.name}` });
@@ -441,11 +449,15 @@ export function ProductionView({
               : null
           }
           strictLook={pieceSeries ? hasLook(pieceSeries.look) : false}
-          onSegment={async (index, note) => {
-            const result = await api.segmentEdit(pieceBrief, board.shots[index], note);
-            addLog({ shot: index, text: `Segmento: “${note}”`, outcome: result.select });
-            return result;
-          }}
+          onSegment={(index, note) => segment(index, note)}
+          segmentHandoff={
+            status && !status.writer
+              ? (index, note) => ({
+                  prompt: () => askPrompt(asks.segmentEdit(pieceBrief, board.shots[index], note)),
+                  paste: (reply) => segment(index, note, reply),
+                })
+              : null
+          }
           onReview={
             status?.writer
               ? (index) => {

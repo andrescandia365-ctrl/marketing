@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { polishWords } from "../shared/checks.ts";
-import { buildImagePrompt, lookPhrase, PLAIN_PHOTO } from "../shared/prompt.ts";
+import { buildImagePrompt, lookPhrase, NO_FIGURES_GUARD, NO_TEXT_GUARD, PLAIN_PHOTO, readyImagePrompt } from "../shared/prompt.ts";
 import { LOOK_PRESETS, EMPTY_LOOK } from "../shared/series.ts";
 import { lineEmotion, speakingPrompt } from "../shared/audio.ts";
 import { DEMO_BOARD, DEMO_STORY } from "../server/demo.ts";
@@ -55,4 +55,11 @@ test("lineEmotion finds the story line said in the shot", () => {
   assert.equal(lineEmotion(DEMO_STORY, "una línea que no está"), "");
   assert.equal(lineEmotion(null, line.text), "");
   assert.equal(lineEmotion(DEMO_STORY, ""), "");
+});
+
+test("a whole prompt (Imagen fija, Estáticos, metaphors) goes as it is, with the guardrails added once", () => {
+  const p = readyImagePrompt("A cluttered hallway, 9:16");
+  assert.equal(p, `A cluttered hallway, 9:16. ${NO_TEXT_GUARD} ${NO_FIGURES_GUARD}`);
+  assert.equal(readyImagePrompt(p), p);
+  assert.ok(!readyImagePrompt("A calm room.").includes("Look:"));
 });

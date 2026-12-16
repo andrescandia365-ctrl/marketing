@@ -4,7 +4,8 @@
 // Moves that repeat in 3+ episodes are shown as a proposal for §2.5; the app never folds them in itself.
 import { useEffect, useState } from "react";
 import { episodeTemplate } from "../../shared/episodes.ts";
-import { api, type EpisodesView } from "../lib/api.ts";
+import { api, askPrompt, asks, sendAsk, type EpisodesView } from "../lib/api.ts";
+import { ClaudeHandoff } from "./ClaudeHandoff.tsx";
 import { Button, Notice, Spinner, inputClass } from "./ui.tsx";
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -151,11 +152,12 @@ export function EpisodesPanel({ onClose, onModels }: { onClose: () => void; onMo
               />
               {view.demo && (
                 <Notice tone="warn">
-                  <b>Modo de muestra.</b> Pasar un resumen a la plantilla necesita una IA conectada: cargá una clave en{" "}
+                  <b>Sin clave de IA.</b> Pasalo a la plantilla con claude.ai (copiás el pedido y pegás la respuesta abajo), cargá una
+                  clave en{" "}
                   <button type="button" className="font-semibold underline" onClick={onModels}>
                     Modelos
-                  </button>
-                  . Mientras, podés escribir la ficha a mano.
+                  </button>{" "}
+                  o escribí la ficha a mano.
                 </Notice>
               )}
               <div className="flex flex-wrap gap-2">
@@ -166,6 +168,20 @@ export function EpisodesPanel({ onClose, onModels }: { onClose: () => void; onMo
                   Escribirla a mano
                 </Button>
               </div>
+              {view.demo && (
+                <ClaudeHandoff
+                  what="la ficha del episodio"
+                  disabled={!summary.trim() || busy !== ""}
+                  via={{
+                    prompt: () => askPrompt(asks.draftEpisode(summary)),
+                    paste: async (reply) => {
+                      const r = await sendAsk(asks.draftEpisode(summary), reply);
+                      setEntry(r.entry);
+                      setOk(false);
+                    },
+                  }}
+                />
+              )}
             </section>
 
             {entry && (

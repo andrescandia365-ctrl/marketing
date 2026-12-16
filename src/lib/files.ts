@@ -39,6 +39,9 @@ export function blobToDataUrl(blob: Blob): Promise<string> {
 
 // A picture as a small JPEG (base64, no prefix) for the AI to look at, with the source's own size.
 // `source` is an image URL, or a video file whose middle frame is used.
+// A picture's base64 JPEG (pictureForReview) as a link to download and attach in claude.ai.
+export const jpegUrl = (jpeg: string) => (jpeg.startsWith("data:") ? jpeg : `data:image/jpeg;base64,${jpeg}`);
+
 export async function pictureForReview(source: string | Blob, max = 1024): Promise<{ jpeg: string; width: number; height: number }> {
   let drawable: CanvasImageSource;
   let width: number;

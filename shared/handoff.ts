@@ -14,7 +14,13 @@ export const HandoffSchema = z.discriminatedUnion("mode", [
 export type Handoff = z.infer<typeof HandoffSchema>;
 
 // What a "prompt" request answers.
-export type PromptOnly = { prompt: string; chars: number };
+// attach: the pictures to attach in claude.ai with the prompt, in order (their labels, as the request names them).
+export type PromptOnly = { prompt: string; chars: number; attach?: string[] };
+
+// What a request with pictures says first when it goes to claude.ai by hand: the model reads them as attachments.
+export function attachNote(labels: string[]): string {
+  return `The person attached ${labels.length === 1 ? "one picture" : `${labels.length} pictures`} to this message, in this order: ${labels.map((l, i) => `${i + 1}) ${l.replace(/:$/, "")}`).join("; ")}. Where the request says "above", it means those attachments.`;
+}
 
 // The line that closes every copied prompt, before the schema.
 export const ANSWER_LINE = "Answer with ONLY one JSON object that matches this schema: no text before or after it, no code fence, these exact field names.";

@@ -17,7 +17,7 @@ export const openai: ImageProvider = {
       body: JSON.stringify({
         model: MODEL,
         prompt: guardedPrompt(req),
-        size: req.aspect === "vertical" ? "1024x1536" : "1536x1024",
+        size: req.aspect === "square" ? "1024x1024" : req.aspect === "vertical" ? "1024x1536" : "1536x1024",
         n: 1,
       }),
     });

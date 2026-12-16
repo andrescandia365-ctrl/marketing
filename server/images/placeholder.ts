@@ -33,9 +33,9 @@ export const placeholder: ImageProvider = {
   hint: "Siempre disponible. Muestra la descripción de la toma en lugar de una imagen.",
   available: () => true,
   async generate({ prompt, aspect, beat }) {
-    const [w, h] = aspect === "vertical" ? [1080, 1920] : [1920, 1080];
+    const [w, h] = aspect === "square" ? [1080, 1080] : aspect === "vertical" ? [1080, 1920] : [1920, 1080];
     const [dark, light] = COLORS[beat] ?? COLORS.negative;
-    const lines = wrap(prompt, aspect === "vertical" ? 30 : 48);
+    const lines = wrap(prompt, aspect === "horizontal" ? 48 : 30);
     const top = h * 0.3;
     const text = lines
       .map((l, i) => `<text x="${w / 2}" y="${top + i * 64}" text-anchor="middle">${escape(l)}</text>`)

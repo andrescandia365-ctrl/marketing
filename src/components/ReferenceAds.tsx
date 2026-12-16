@@ -3,7 +3,9 @@
 // is sent for that one request; its thumbnail lives only in this browser tab and never goes to an image generator.
 import { useEffect, useState } from "react";
 import { IMAGE_STYLE_LABEL, MAX_REFERENCES, REFERENCE_ANGLE_LABEL, type Reference } from "../../shared/reference.ts";
-import { api } from "../lib/api.ts";
+import { askPrompt, asks, sendAsk } from "../lib/api.ts";
+import { useNoKey } from "../lib/keyState.ts";
+import { ClaudeHandoff } from "./ClaudeHandoff.tsx";
 import { pictureForReview } from "../lib/files.ts";
 import { Button, Notice, Spinner, inputClass } from "./ui.tsx";
 
@@ -110,6 +112,24 @@ export function ReferenceAds({
   }, [file]);
 
   const full = references.length >= MAX_REFERENCES;
+  const noKey = useNoKey();
+
+  // The request with the picture as a small JPEG; by copy and paste the person attaches the same picture in claude.ai.
+  async function teardownAsk() {
+    const { jpeg } = await pictureForReview(thumb, 1280);
+    return asks.teardownAd(seriesId, jpeg, note);
+  }
+
+  function take(reply: { reference: Reference | null; note: string; demo: boolean }) {
+    if (reply.demo || !reply.reference) {
+      setInfo(reply.note || "Para desarmar un anuncio hace falta una IA que mire imágenes: cargá una clave en Modelos.");
+      return;
+    }
+    onChange([...references, reply.reference]);
+    setInfo("Ficha agregada. Se guarda en la serie con «Guardar serie»; la imagen no se guarda.");
+    setFile(null);
+    setNote("");
+  }
 
   async function analyse() {
     if (!file) return;
@@ -117,16 +137,7 @@ export function ReferenceAds({
     setError("");
     setInfo("");
     try {
-      const { jpeg } = await pictureForReview(thumb, 1280);
-      const reply = await api.teardownAd(seriesId, jpeg, note);
-      if (reply.demo || !reply.reference) {
-        setInfo(reply.note || "Para desarmar un anuncio hace falta una IA que mire imágenes: cargá una clave en Modelos.");
-        return;
-      }
-      onChange([...references, reply.reference]);
-      setInfo("Ficha agregada. Se guarda en la serie con «Guardar serie»; la imagen no se guarda.");
-      setFile(null);
-      setNote("");
+      take(await sendAsk(await teardownAsk()));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -175,6 +186,17 @@ export function ReferenceAds({
       <Button className="px-3 py-1 text-xs" disabled={!file || busy || full} onClick={analyse}>
         {busy ? <Spinner /> : null} Desarmar el anuncio
       </Button>
+      {noKey && (
+        <ClaudeHandoff
+          what="la ficha del anuncio"
+          attachments={file && thumb ? [{ name: file.name, url: thumb }] : []}
+          disabled={!file || busy || full}
+          via={{
+            prompt: async () => askPrompt(await teardownAsk()),
+            paste: async (reply) => take(await sendAsk(await teardownAsk(), reply)),
+          }}
+        />
+      )}
       {full && <p className="text-muted">Ya hay {MAX_REFERENCES} referencias: quitá una para sumar otra.</p>}
       {error && <p className="text-neg">{error}</p>}
       {info && <p className="text-muted">{info}</p>}

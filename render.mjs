@@ -7,12 +7,13 @@
 // The video lands in the project's folder as video-final-vertical.mp4 / video-final-horizontal.mp4. Frame 0 is the
 // piece's thumbnail (platforms show the first frame), also saved as portada-9x16.jpg / portada-16x9.jpg. The subtitles
 // go next to it as video-final-vertical.srt / video-final-horizontal.srt.
-// Browser: Google Chrome if installed, or the one at CHROME_PATH.
+// Browser: the one at CHROME_PATH, else Google Chrome, Edge, or on Linux Chromium (apt or snap); see scripts/browsers.mjs.
 import { spawn, spawnSync } from "node:child_process";
 import { mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium } from "playwright-core";
+import { browserHelp, browserTries, ffmpegHelp } from "./scripts/browsers.mjs";
 import { checkStreams, probeStreams } from "./scripts/renderCheck.mjs";
 
 const args = process.argv.slice(2);
@@ -30,19 +31,18 @@ const fail = (text) => {
 if (!project || !/^[a-z0-9-]{1,80}$/.test(project)) fail("Uso: node render.mjs <proyecto> [vertical|horizontal|ambos] [--url http://localhost:5173]");
 const formats = which === "ambos" ? ["vertical", "horizontal"] : [which];
 if (!formats.every((f) => f === "vertical" || f === "horizontal")) fail("El formato es vertical, horizontal o ambos.");
-if (spawnSync("ffmpeg", ["-version"], { stdio: "ignore" }).status !== 0) fail("No encontré ffmpeg. En la Mac: brew install ffmpeg");
+if (spawnSync("ffmpeg", ["-version"], { stdio: "ignore" }).status !== 0) fail(ffmpegHelp());
 const folder = join(resolve(process.env.PROJECTS_DIR || "proyectos"), project);
 
 async function launch() {
-  const tries = [...(process.env.CHROME_PATH ? [{ executablePath: process.env.CHROME_PATH }] : []), { channel: "chrome" }, { channel: "msedge" }, {}];
-  for (const option of tries) {
+  for (const option of browserTries()) {
     try {
       return await chromium.launch({ headless: true, ...option });
     } catch {
       // Next browser.
     }
   }
-  fail("No encontré un navegador para el render. Instalá Google Chrome, o poné en .env CHROME_PATH=<ruta del navegador>.");
+  fail(browserHelp());
 }
 
 // Writes into ffmpeg's input, waiting when its buffer is full.

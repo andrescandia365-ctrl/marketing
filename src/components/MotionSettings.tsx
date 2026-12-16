@@ -16,6 +16,7 @@ import { CopyButton } from "./ScriptView.tsx";
 import { NarrationImport } from "./NarrationImport.tsx";
 import type { AudioFile } from "./Audio.tsx";
 import { Button, Field, Segmented, Spinner, inputClass } from "./ui.tsx";
+import { NO_VOICE_KEY } from "../../shared/noKey.ts";
 
 const smallInput = inputClass.replace("w-full", "");
 
@@ -55,13 +56,13 @@ export function MotionSettings({ piece, set, script, setScript, scenes, brief, a
               { value: "none", label: "Sin voz" },
             ]}
           />
-          {piece.voice === "generated" && (
-            <Button variant="secondary" className="px-3 py-1 text-xs" disabled={!voiceAvailable || busy !== null} onClick={generateAllVoices}>
+          {piece.voice === "generated" && voiceAvailable && (
+            <Button variant="secondary" className="px-3 py-1 text-xs" disabled={busy !== null} onClick={generateAllVoices}>
               Generar todas
             </Button>
           )}
         </div>
-        {piece.voice === "generated" && !voiceAvailable && <p className="mt-1 text-xs text-muted">La voz generada necesita OPENAI_API_KEY.</p>}
+        {piece.voice === "generated" && !voiceAvailable && <p className="mt-1 text-xs text-muted">{NO_VOICE_KEY} En cada escena podés grabarla o subirla.</p>}
       </Field>
 
       {piece.voice !== "none" && (
