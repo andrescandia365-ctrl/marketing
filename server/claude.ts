@@ -308,7 +308,7 @@ export function taskFromPaste<W, R>(t: WriterTask<W, R>, reply: string): R {
 
 // The system blocks: the first (engine and playbook) is the same for every series; the series and tool blocks come after
 // it. Claude caches both parts apart, so another series reuses the first one, and asking again about the same piece
-// within five minutes (one more shot rewritten, one more line sharpened) reads it all at a twentieth of the price.
+// within five minutes (one more shot rewritten, one more line sharpened) reads both for a fraction of the price.
 // Every reply's tokens go to the usage log (server/usage.ts), the failed requests' too.
 export async function askWith<T>(who: Writer, system: string[], prompt: string, schema: z.ZodType<T>, pictures: Picture[] = []): Promise<T> {
   const used = meter(who.provider, who.model);
