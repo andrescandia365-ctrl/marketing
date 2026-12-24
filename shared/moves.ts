@@ -1,6 +1,7 @@
 // The playbook's moves (PLAYBOOK.md §2.5) as data. Each topic of a story says which moves it really uses on screen;
 // the app shows them per topic, counts them per piece and across the series (the writers' room), and the checks ask
 // for a Turn and a Button. Hook variants name the move they lean on.
+import { noAccents } from "./text.ts";
 
 export const MOVES = [
   "clipDrop",
@@ -48,10 +49,7 @@ export const MOVES_FOR_WRITER =
   "clipDrop (open on the real artifact, no setup), contradiction (they say X, here they do Y), slowReaction (let the absurd thing sit before the joke), escalator (three beats of the same pain, each worse and more specific), turn (the irony drops: one plain, sincere line about what it costs someone), button (a short last line that calls back to the hook), curiosityGap (the open promises a payoff the viewer must stay for), fieldVisit (go where the people are and let them talk), callback (plant early, pay off later), remoteStandup (a correspondent on location escalates, then snaps back to the real problem)";
 
 const squash = (s: string) =>
-  s
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
+  noAccents(s.toLowerCase())
     .replace(/[^a-z]/g, "");
 
 // The ids, the English names of the playbook and the Spanish labels, squashed, all point to a move.

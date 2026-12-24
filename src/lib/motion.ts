@@ -33,6 +33,7 @@ import {
   type TimedScene,
 } from "../../shared/motion.ts";
 import { BUTTONS_FROM, PHONE_SAFE, clampDelta, isPhoneFrame, safeRect } from "../../shared/safeZone.ts";
+import { mulberry32, noise } from "../../shared/seeded.ts";
 import { stepDownColour, type Brand, type BrandMotion } from "../../shared/series.ts";
 import { cueAt, litWord, type SubtitleCue } from "../../shared/subtitles.ts";
 import { sceneClip, videoAssetOf } from "../../shared/screenVideo.ts";
@@ -136,28 +137,6 @@ export function mascotPoseAt(world: MotionWorld, s: TimedScene, t: number, lt: n
   const lookAt = hasProp ? { x: MASCOT_FRAME.x + toward * MASCOT_FRAME.scale * MASCOT_UNIT * 0.9, y: MASCOT_FRAME.y - MASCOT_FRAME.scale * MASCOT_UNIT * 0.85 } : null;
   const face = expressionFor(s.emotion ?? "");
   return scenePose({ gesture: s.gesture ?? "present", sinceGesture, talk: talkLevel(world, s, t, lt), expression: face, toward, lookAt, dry: tone === "dry" });
-}
-
-// ── Seeded noise ────────────────────────────────────────────────────────────────
-export function mulberry32(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-const hash = (seed: number, i: number) => mulberry32(seed * 7919 + i * 104729)();
-
-// Smooth value noise in -1..1.
-export function noise(seed: number, x: number): number {
-  const i = Math.floor(x);
-  const f = x - i;
-  const u = f * f * (3 - 2 * f);
-  return (hash(seed, i) * (1 - u) + hash(seed, i + 1) * u) * 2 - 1;
 }
 
 // ── Easing ──────────────────────────────────────────────────────────────────────

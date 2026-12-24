@@ -58,7 +58,7 @@ function blocks(series: string, offer: Offer, tool: string | null, funnel?: stri
   const s = getSeries(series);
   if (!s) throw new WriterError(`No existe la serie "${series}".`);
   const out = [
-    `The brand's series bible (Spanish). Its "${WORKS_TODAY}" list is the only thing that may be shown as real. Its "${PRACTICES}" list is how people work today without the brand.\n\n${s.text}`,
+    `The brand's series bible (Spanish). Its "${WORKS_TODAY}" list is the only thing that may be shown as real. Its "${PRACTICES}" list is how people work today without the brand.\n\n${s.forWriter}`,
     offerBlock(offer),
   ];
   // Calendar hooks: the series' moments, nearest first (a hook may open on one, like an occasion).

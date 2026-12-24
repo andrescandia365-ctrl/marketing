@@ -2,6 +2,7 @@
 // "primera semana de junio: primer frío"). Each line is "cuándo: qué pasa"; this reads the "cuándo" in Spanish and
 // finds its next date, so the brief can suggest the nearest one and the writers see them nearest first. A line whose
 // "cuándo" is not a date it knows stays as is, without a date: the writers still read it.
+import { noAccents } from "./text.ts";
 
 const MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 const DAYS = ["domingo", "lunes", "martes", "miercoles", "jueves", "viernes", "sabado"];
@@ -16,7 +17,7 @@ type Rule =
 
 export type Moment = { line: string; when: string; what: string; next: string | null; days: number | null };
 
-const plain = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const plain = (s: string) => noAccents(s).toLowerCase();
 const monthRe = `(${MONTHS.join("|")}|setiembre)`;
 const dayRe = `(${DAYS.join("|")})`;
 const monthOf = (m: string) => (m === "setiembre" ? 8 : MONTHS.indexOf(m));

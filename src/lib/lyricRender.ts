@@ -1,13 +1,13 @@
 // Draws and encodes lyric videos: a soft, moving colour background (or the piece's own photo or video), the line
 // being sung with the karaoke fill, its entrance, the key words bigger, and the romanization or translation under
 // it. The same drawing feeds the live preview and the encoder (WebCodecs through mediabunny).
-import { ALL_FORMATS, BlobSource, CanvasSink, Input } from "mediabunny";
+import type { CanvasSink, Input } from "mediabunny";
 import { LYRIC_FONT_FAMILY, elementWindow, type LyricElement, type LyricLine, type LyricMotif, type LyricPiece } from "../../shared/lyrics.ts";
 import { isPhoneFrame, safeRect } from "../../shared/safeZone.ts";
 import { drawPlateFrame } from "./plateDraw.ts";
 import { drawLayers, type MotionAsset } from "./motion.ts";
 import { findBeats } from "./render.ts";
-import { openVideo, videoCodec, type RenderResult } from "./encode.ts";
+import { openVideo, videoCodec, videoLibrary, type RenderResult } from "./encode.ts";
 import { NO_PULSE, layerHits, lyricPulse, pulseAt, type LyricPulse } from "../../shared/lyricPulse.ts";
 import { STILL, pieceActs, shakeAt, stretchAt, type WordAct } from "../../shared/lyricAct.ts";
 
@@ -569,16 +569,17 @@ export async function renderLyricVideo(
   }
   const frames = Math.round((to - from) * FPS);
   // The own clips play one after the other, in a loop, under the whole song.
+  const lib = await videoLibrary();
   const inputs: Input[] = [];
   const tracks: { sink: CanvasSink; duration: number }[] = [];
   for (const clip of useMedia ? (background.clips ?? []) : []) {
-    const input = new Input({ source: new BlobSource(clip), formats: ALL_FORMATS });
+    const input = new lib.Input({ source: new lib.BlobSource(clip), formats: lib.ALL_FORMATS });
     inputs.push(input);
     const track = await input.getPrimaryVideoTrack();
     if (track && (await track.canDecode())) {
       const duration = Math.max(await track.computeDuration(), 1 / FPS);
       // Each frame is painted before the next is asked for: one canvas is reused for all of them.
-      tracks.push({ sink: new CanvasSink(track, { width: w, height: h, fit: piece.fullFrame ? "contain" : "cover", poolSize: 1 }), duration });
+      tracks.push({ sink: new lib.CanvasSink(track, { width: w, height: h, fit: piece.fullFrame ? "contain" : "cover", poolSize: 1 }), duration });
     } else notes.push("Este navegador no puede leer uno de los videos de fondo; se saltó.");
   }
   // Which clip each frame shows, and each clip's own times in the order they are needed.

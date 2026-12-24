@@ -1,19 +1,10 @@
 // Writes a video file in the browser: frames painted on a canvas plus a finished audio mix, with WebCodecs through
 // mediabunny. H.264 first (MP4); WebM only when H.264 is not there. Every render of the app ends here: the story and
 // the ads (render.ts), the lyric videos (lyricRender.ts) and the explainers (encodeFrames).
-import {
-  AudioBufferSource,
-  BufferTarget,
-  CanvasSource,
-  Mp4OutputFormat,
-  Output,
-  QUALITY_HIGH,
-  QUALITY_VERY_HIGH,
-  WebMOutputFormat,
-  getFirstEncodableAudioCodec,
-  getFirstEncodableVideoCodec,
-  type VideoCodec,
-} from "mediabunny";
+import type { AudioBufferSource, VideoCodec } from "mediabunny";
+
+// The video library (half a megabyte) comes with the first render, not with the studio.
+export const videoLibrary = () => import("mediabunny");
 
 export type RenderResult = { blob: Blob; extension: string; mimeType: string; notes: string[] };
 
@@ -22,6 +13,7 @@ export async function videoCodec(width: number, height: number): Promise<VideoCo
   if (typeof VideoEncoder === "undefined") {
     throw new Error("Este navegador no puede generar video. Usá una versión reciente de Chrome, Edge o Safari.");
   }
+  const { getFirstEncodableVideoCodec } = await videoLibrary();
   const codec = await getFirstEncodableVideoCodec(["avc", "vp9", "av1", "vp8"], { width, height });
   if (!codec) throw new Error("Este navegador no tiene un codificador de video disponible.");
   return codec;
@@ -30,25 +22,26 @@ export async function videoCodec(width: number, height: number): Promise<VideoCo
 // A file being written: paint `ctx` and call frame(), once per frame; finish() closes it. `soundLost`: this browser
 // cannot encode audio, so the file goes without the mix.
 export async function openVideo(o: { codec: VideoCodec; width: number; height: number; fps: number; sound: AudioBuffer | null; best?: boolean }) {
+  const lib = await videoLibrary();
   const mp4 = o.codec === "avc";
   const canvas = document.createElement("canvas");
   canvas.width = o.width;
   canvas.height = o.height;
-  const output = new Output({
-    format: mp4 ? new Mp4OutputFormat({ fastStart: "in-memory" }) : new WebMOutputFormat(),
-    target: new BufferTarget(),
+  const output = new lib.Output({
+    format: mp4 ? new lib.Mp4OutputFormat({ fastStart: "in-memory" }) : new lib.WebMOutputFormat(),
+    target: new lib.BufferTarget(),
   });
-  const video = new CanvasSource(canvas, { codec: o.codec, quality: o.best && mp4 ? QUALITY_VERY_HIGH : QUALITY_HIGH });
+  const video = new lib.CanvasSource(canvas, { codec: o.codec, quality: o.best && mp4 ? lib.QUALITY_VERY_HIGH : lib.QUALITY_HIGH });
   output.addVideoTrack(video, { frameRate: o.fps });
 
   let audio: AudioBufferSource | null = null;
   if (o.sound) {
-    const codec = await getFirstEncodableAudioCodec(mp4 ? ["aac", "opus"] : ["opus", "vorbis"], {
+    const codec = await lib.getFirstEncodableAudioCodec(mp4 ? ["aac", "opus"] : ["opus", "vorbis"], {
       numberOfChannels: o.sound.numberOfChannels,
       sampleRate: o.sound.sampleRate,
     });
     if (codec) {
-      audio = new AudioBufferSource({ codec, quality: QUALITY_HIGH });
+      audio = new lib.AudioBufferSource({ codec, quality: lib.QUALITY_HIGH });
       output.addAudioTrack(audio);
     }
   }

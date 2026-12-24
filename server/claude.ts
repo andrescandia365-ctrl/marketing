@@ -177,13 +177,13 @@ function claudeError(error: unknown): Error {
   return error instanceof Error ? error : new Error(String(error));
 }
 
-// The series bible and the tool profile come after the cached system block, so switching either never
-// re-bills the engine and playbook.
+// The series bible and the tool profile come after the first system block, which is cached on its own, so switching
+// either never re-bills the engine and playbook.
 function contextBlocks(brief: Brief, withTool: boolean, opts: { allScreens?: boolean; hookElements?: boolean } = {}): string[] {
   const series = getSeries(brief.series);
   if (!series) throw new WriterError(`No existe la serie "${brief.series}".`);
   const blocks = [
-    `The series for this piece (its bible is written in Spanish). Its "${WORKS_TODAY}" list is the only thing that may be shown as real. Its "${PRACTICES}" list, if any, is how people work today without the brand: pains are built only on it and the brief's notes. Its "${CAST}", if any, is the series' fixed cast: characters, places and products with an approved image (reuse them: same id as castId, identity word for word) and real screens of the product (kind "screen": real screenshots, shown only in screen shots). A member's "refs" are extra reference images of that same member (its face cut from the sheet, a loose view), each its own @ref in the image tool; "views" are its sheet's loose views as prompts.\n\n${series.text}`,
+    `The series for this piece (its bible is written in Spanish). Its "${WORKS_TODAY}" list is the only thing that may be shown as real. Its "${PRACTICES}" list, if any, is how people work today without the brand: pains are built only on it and the brief's notes. Its "${CAST}", if any, is the series' fixed cast: characters, places and products with an approved image (reuse them: same id as castId, identity word for word). Its real screens (kind "screen": real screenshots, shown only in screen shots) are listed apart, when this piece may show any. A member's "refs" are extra reference images of that same member (its face cut from the sheet, a loose view), each its own @ref in the image tool.\n\n${series.forWriter}`,
   ];
   // The series' calendar moments, nearest first with how far each one is (after the cache: it changes every day).
   // The confirmed real screens by name and function, so the writer picks the right one per scene (a batch screen
@@ -306,7 +306,9 @@ export function taskFromPaste<W, R>(t: WriterTask<W, R>, reply: string): R {
   }
 }
 
-// The system blocks: the first (engine and playbook) is cached; the series and tool blocks come after it.
+// The system blocks: the first (engine and playbook) is the same for every series; the series and tool blocks come after
+// it. Claude caches both parts apart, so another series reuses the first one, and asking again about the same piece
+// within five minutes (one more shot rewritten, one more line sharpened) reads it all at a twentieth of the price.
 // Every reply's tokens go to the usage log (server/usage.ts), the failed requests' too.
 export async function askWith<T>(who: Writer, system: string[], prompt: string, schema: z.ZodType<T>, pictures: Picture[] = []): Promise<T> {
   const used = meter(who.provider, who.model);
@@ -343,7 +345,7 @@ async function askClaude<T>(
     ...(fallback && { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const }),
     // Adaptive thinking where the model has it; older ones (Haiku 4.5) answer without it.
     ...(caps.adaptive && { thinking: { type: "adaptive" as const } }),
-    system: system.map((text, i) => ({ type: "text" as const, text, ...(i === 0 && { cache_control: { type: "ephemeral" as const } }) })),
+    system: system.map((text, i) => ({ type: "text" as const, text, ...((i === 0 || i === system.length - 1) && { cache_control: { type: "ephemeral" as const } }) })),
     output_config: {
       ...(caps.efforts.length && { effort: caps.efforts.includes(effort) ? effort : caps.efforts.includes("high") ? "high" : caps.efforts.at(-1)! }),
       format: betaZodOutputFormat(schema),
@@ -477,7 +479,7 @@ export function reviseStoryTask(brief: Brief, story: Story, note: string, room =
 ${describeBrief(brief)}
 
 The current draft:
-${JSON.stringify(story, null, 2)}
+${JSON.stringify(story)}
 
 ${room ? `Writers' room, other saved pieces. Do not contradict canon and do not repeat a runner already used.\n${room}\n` : ""}
 The director's notes on this draft: "${note}"
@@ -583,7 +585,7 @@ export function boardTask(brief: Brief, story: Story) {
 ${describeBrief(brief)}
 
 The approved story:
-${JSON.stringify(story, null, 2)}
+${JSON.stringify(story)}
 
 Break it into a storyboard.
 
@@ -607,10 +609,10 @@ export function reviseBoardTask(
 ${describeBrief(brief)}
 
 The approved story:
-${JSON.stringify(story, null, 2)}
+${JSON.stringify(story)}
 
 The current storyboard (shots are numbered from 1 in order):
-${JSON.stringify(board, null, 2)}
+${JSON.stringify(board)}
 
 The director's notes on the whole board: "${note || "none"}"
 Notes on single shots:
@@ -645,7 +647,7 @@ The shot before: ${slate(index - 1)}
 The shot after: ${slate(index + 1)}
 
 Shot ${index + 1} of ${board.shots.length} (setups: ${setups || "none"}):
-${JSON.stringify(shot, null, 2)}
+${JSON.stringify(shot)}
 
 The director's note on this shot: "${note}"
 
@@ -890,7 +892,7 @@ function explainerCast(brief: Brief) {
     : "";
   const cast = (series?.cast ?? [])
     .filter((m) => !(m.kind === "screen" && m.pending))
-    .map((m) => `- ${m.id} (${m.kind}${m.kind === "screen" && m.device ? `, ${m.device === "phone" ? "phone" : "computer"}` : ""}${m.image || m.video?.poster ? ", has image" : ", no image yet"}${m.kind === "screen" && m.video ? `, ${recordingNote(m.video.seconds)}` : ""}${m.kind === "character" && m.puppet?.layers.length ? ", 3D puppet" : ""}${m.id === host?.id ? ", the series' explainer character" : ""}): ${m.name}. ${m.identity}`)
+    .map((m) => `- ${m.id} (${m.kind}${m.kind === "screen" && m.device ? `, ${m.device === "phone" ? "phone" : "computer"}` : ""}${m.image || m.video?.poster ? ", has image" : ", no image yet"}${m.kind === "screen" && m.video ? `, ${recordingNote(m.video.seconds)}` : ""}${m.kind === "character" && m.puppet?.layers.length ? ", 3D puppet" : ""}${m.id === host?.id ? ", the series' explainer character" : ""}): ${m.name}.${m.kind === "screen" ? "" : ` ${m.identity}`}`)
     .concat(mascotLine ? [mascotLine] : [])
     .join("\n");
   const characters = [...(series?.cast ?? []).filter((m) => m.kind === "character").map((m) => m.id), ...(mascot ? [MASCOT_ASSET] : [])];

@@ -7,6 +7,7 @@ import { SEGMENT_MOVE, segmentOf } from "./segment.ts";
 import { PRACTICES } from "./series.ts";
 import { funnelProblems, isFloor, type FunnelFacts } from "./funnel.ts";
 import { elementProblems } from "./hookElements.ts";
+import { noAccents } from "./text.ts";
 
 export type Problem = {
   id: string;
@@ -88,7 +89,7 @@ const BORROWED = [
   "fingers the pulse",
 ];
 export function borrowedNames(text: string): string[] {
-  const t = ` ${text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")} `;
+  const t = ` ${noAccents(text.toLowerCase())} `;
   return BORROWED.filter((name) => new RegExp(`[^a-z]${name.replace(/ /g, "\\s+")}[^a-z]`).test(t));
 }
 

@@ -7,6 +7,7 @@ import { HEADLINE_POSITIONS, SUBTITLE_POSITIONS } from "./storyText.ts";
 import { MascotMetaSchema, mascotLine, readMascotLine } from "./mascot.ts";
 import { MAX_REFERENCES, REFERENCES, REFERENCES_HEADING, ReferenceSchema, markdownToReferences, referencesToMarkdown } from "./reference.ts";
 import { ELEMENT_LIBRARY_MAX, HookElementSchema, hookLibraryLine, hookPreviousLine, readHookLibraryLine, readHookPreviousLine } from "./hookElements.ts";
+import { noAccents } from "./text.ts";
 
 // How the type looks on the finished video. Kept with the series so every piece of a brand looks the same.
 export const TextStyleSchema = z.object({
@@ -404,9 +405,7 @@ export type CastMember = z.infer<typeof CastMemberSchema>;
 
 // "Doña Marta" → id "dona-marta", ref "DonaMarta".
 export function castRef(name: string): string {
-  const clean = name
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
+  const clean = noAccents(name)
     .replace(/[^A-Za-z0-9 ]+/g, " ")
     .trim();
   return (
@@ -540,38 +539,61 @@ function castLine(f: SeriesFields, heading: string, value: string): string[] {
   return [`${heading}: ${id}${name ? ` (${name})` : ""}`];
 }
 
-export function seriesToMarkdown(f: SeriesFields): string {
-  const parts = [
-    `# ${f.name.trim()}`,
-    "",
-    `Frase: ${f.tagline.trim()}`,
-    `Tipo: ${SERIES_TYPE_LABEL[f.type]}${f.type === "ecommerce" ? " (un producto distinto en cada episodio)" : ""}`,
-    `Estilo de texto: ${JSON.stringify(f.textStyle)}`,
-    ...(f.type === "music" ? [`Estilo de letra: ${JSON.stringify(f.lyricStyle)}`] : []),
-    ...(hasLook(f.look) ? [`Look (cámara y defectos, en todos los prompts): ${JSON.stringify(f.look)}`] : []),
-    `Marca (logo, colores y fuentes para motion graphics): ${JSON.stringify(f.brand)}`,
-    ...castLine(f, EXPLAINER_CHARACTER, f.explainerCharacter),
-    ...castLine(f, CORRESPONDENT, f.correspondent),
-    ...mascotLine(f.mascot),
-    ...hookLibraryLine(f.hookLibrary ?? []),
-    ...hookPreviousLine(f.hookPrevious ?? []),
-  ];
+// A bible's text: its name and `head` lines, the sections with something in them, the cast's JSON and the rest.
+function bible(f: SeriesFields, head: string[], cast: string): string {
+  const parts = [`# ${f.name.trim()}`, "", `Frase: ${f.tagline.trim()}`, `Tipo: ${SERIES_TYPE_LABEL[f.type]}${f.type === "ecommerce" ? " (un producto distinto en cada episodio)" : ""}`, ...head];
   for (const [key, heading] of SECTIONS) {
     const body = isList(key) ? f[key].map((w) => `- ${w}`).join("\n") : f[key].trim();
     if (body) parts.push("", `## ${heading}`, body);
   }
-  if (f.cast.length) {
-    parts.push(
-      "",
-      `## ${CAST} (personajes, lugares, productos y pantallas con imagen aprobada)`,
-      "```json",
-      JSON.stringify(f.cast, null, 1),
-      "```",
-    );
-  }
+  if (cast) parts.push("", `## ${CAST} (personajes, lugares, productos y pantallas con imagen aprobada)`, "```json", cast, "```");
   if (f.references?.length) parts.push("", `## ${REFERENCES_HEADING}`, referencesToMarkdown(f.references));
   if (f.other.trim()) parts.push("", `## Otras notas\n${f.other.trim()}`);
   return `${parts.join("\n")}\n`;
+}
+const brandLine = (brand: object) => `Marca (logo, colores y fuentes para motion graphics): ${JSON.stringify(brand)}`;
+
+export function seriesToMarkdown(f: SeriesFields): string {
+  return bible(
+    f,
+    [
+      `Estilo de texto: ${JSON.stringify(f.textStyle)}`,
+      ...(f.type === "music" ? [`Estilo de letra: ${JSON.stringify(f.lyricStyle)}`] : []),
+      ...(hasLook(f.look) ? [`Look (cámara y defectos, en todos los prompts): ${JSON.stringify(f.look)}`] : []),
+      brandLine(f.brand),
+      ...castLine(f, EXPLAINER_CHARACTER, f.explainerCharacter),
+      ...castLine(f, CORRESPONDENT, f.correspondent),
+      ...mascotLine(f.mascot),
+      ...hookLibraryLine(f.hookLibrary ?? []),
+      ...hookPreviousLine(f.hookPrevious ?? []),
+    ],
+    f.cast.length ? JSON.stringify(f.cast, null, 1) : "",
+  );
+}
+
+// The bible as the writer reads it, sent with every request: all the person wrote, and only what a writer uses of the
+// rest. What only the app reads stays in the file (text styles, font files, puppets, rigs, reference sheets), and so
+// does what the writer gets in a block of its own: the calendar's moments with their dates, the hook elements, and the
+// real screens this piece may show (screensBlock, never one still waiting to be confirmed).
+export function bibleForWriter(f: SeriesFields): string {
+  const { logo: _logo, fonts: _fonts, ...brand } = f.brand;
+  const cast = f.cast
+    .filter((m) => m.kind !== "screen")
+    .map(({ id, name, ref, kind, identity, note, image, refs }) =>
+      JSON.stringify({ id, name, ref, kind, ...(identity && { identity }), ...(note && { note }), ...(image && { image }), ...(refs.length && { refs: refs.map((r) => ({ ref: r.ref, label: r.label })) }) }),
+    );
+  return bible(
+    { ...f, moments: [] },
+    [
+      ...(f.type === "music" ? [`Estilo de letra: ${JSON.stringify(f.lyricStyle)}`] : []),
+      ...(hasLook(f.look) ? [`Look (cámara y defectos, en todos los prompts): ${JSON.stringify(f.look)}`] : []),
+      brandLine(brand),
+      ...castLine(f, EXPLAINER_CHARACTER, f.explainerCharacter),
+      ...castLine(f, CORRESPONDENT, f.correspondent),
+      ...(f.mascot ? [`Mascota en código: ${[f.mascot.name, f.mascot.description].filter(Boolean).join(" — ")}`] : []),
+    ],
+    cast.length ? `[\n${cast.join(",\n")}\n]` : "",
+  );
 }
 
 export function markdownToSeries(text: string, fallbackName: string): SeriesFields {
@@ -667,10 +689,7 @@ export function markdownToSeries(text: string, fallbackName: string): SeriesFiel
 // A file name from the series name: "Más Hogar" → "mas-hogar".
 export function seriesId(name: string): string {
   return (
-    name
-      .toLowerCase()
-      .normalize("NFD")
-      .replace(/[̀-ͯ]/g, "")
+    noAccents(name.toLowerCase())
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-|-$/g, "")
       .slice(0, 40) || "serie"

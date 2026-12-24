@@ -5,6 +5,7 @@ import { z } from "zod";
 import { ALIGNS, CORNERS, PLACEMENTS, STILL_FORMATS } from "./stillLayout.ts";
 import { elementoOf, elementAxis, normalizeHookElements, withElementPrompt, ElementSetSchema, HookElementSchema, HookElementWireSchema } from "./hookElements.ts";
 import { AD_ID, adId, parseAdId, pieceOfUnit, renderUnits, settleVoices, voiceAxis, voiceColumn, type VoicePicks } from "./voiceVariants.ts";
+import { noAccents } from "./text.ts";
 
 export { AD_ID, adId, isAdId, parseAdId } from "./voiceVariants.ts";
 export type { VoicePicks } from "./voiceVariants.ts";
@@ -932,10 +933,7 @@ export const copyKey = (hookId: string, ctaId: string) => `${hookId}-${ctaId}`;
 const STOP = new Set(["de", "la", "el", "que", "y", "a", "en", "un", "una", "los", "las", "tu", "te", "se", "lo", "por", "con", "no", "es", "si", "al", "del", "para", "más", "mas", "o", "ya"]);
 export function wordSet(text: string): Set<string> {
   return new Set(
-    text
-      .toLowerCase()
-      .normalize("NFD")
-      .replace(/[̀-ͯ]/g, "")
+    noAccents(text.toLowerCase())
       .split(/[^a-z0-9ñ]+/)
       .filter((w) => w.length > 2 && !STOP.has(w)),
   );
@@ -1093,7 +1091,7 @@ const EXPORT_NAME = new RegExp(
 );
 
 function stripMarks(text: string): string {
-  return text.normalize("NFD").replace(/\p{M}/gu, "");
+  return noAccents(text);
 }
 
 function exportMatch(name: string): RegExpExecArray | null {

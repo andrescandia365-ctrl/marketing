@@ -2,6 +2,7 @@
 // the place, a real screen, the framing in its image prompt), before anything is generated. Free and instant. Every
 // line is a pure function of the shot (seeded wobble, no Math.random), so the sketch never changes between draws.
 import type { Setup } from "../../shared/schema.ts";
+import { mulberry32 } from "../../shared/seeded.ts";
 import type { TimedShot } from "../../shared/template.ts";
 
 export type SketchKind = "character" | "place" | "product" | "screen" | "other";
@@ -41,21 +42,10 @@ export function framingOf(prompt: string): { framing: Framing; angle: "low" | "e
   return { framing, angle };
 }
 
-function seeded(seed: number) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 export function drawSketch(ctx: CanvasRenderingContext2D, shot: TimedShot, setups: SketchSetup[]) {
   const { width: w, height: h } = ctx.canvas;
   const unit = Math.min(w, h);
-  const rand = seeded(shot.index * 7919 + 17);
+  const rand = mulberry32(shot.index * 7919 + 17);
   const wob = (n: number) => (rand() - 0.5) * n * unit * 0.01;
   const { framing, angle } = framingOf(`${shot.visualPrompt} ${shot.action}`);
 

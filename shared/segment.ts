@@ -5,6 +5,7 @@
 import type { Brief, Character, Story } from "./schema.ts";
 import { castRef, type CastMember } from "./series.ts";
 import type { Move } from "./moves.ts";
+import { noAccents } from "./text.ts";
 
 export const SEGMENTS = ["desk", "correspondent", "field"] as const;
 export type Segment = (typeof SEGMENTS)[number];
@@ -93,10 +94,7 @@ export function correspondentMember(
   const taken = new Set(cast.map((m) => m.id));
   const refs = new Set(cast.map((m) => (m.ref ?? "").toLowerCase()).filter(Boolean));
   const slug = (s: string) =>
-    s
-      .toLowerCase()
-      .normalize("NFD")
-      .replace(/[̀-ͯ]/g, "")
+    noAccents(s.toLowerCase())
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-|-$/g, "")
       .slice(0, 36);

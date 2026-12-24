@@ -4,6 +4,7 @@
 // the parser of its answer, matched back by file name), the order after review and what the writers read.
 import { extraRefName, seriesRefNames } from "./castRefs.ts";
 import { castRef, type CastMember } from "./series.ts";
+import { noAccents } from "./text.ts";
 
 export const SCREEN_DEVICES = ["phone", "pc"] as const;
 export type ScreenDevice = (typeof SCREEN_DEVICES)[number];
@@ -15,7 +16,6 @@ export const SCREEN_TYPES = ["image/png", "image/jpeg", "image/webp"] as const;
 // How many screenshots go with one copied prompt: claude.ai takes a limited number of files per message [NOT SURE].
 export const PROMPT_BATCH = 20;
 
-const stripAccents = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "");
 
 // The note a batch screen carries: it keeps the original file name, so a later paste from claude.ai still matches.
 export const BATCH_NOTE = "Subida en lote";
@@ -44,7 +44,7 @@ const AUTO_NAMES = [
 // ("IMG_2031.png", "Screenshot 2026-10-02 at 10.31.22.png") → "" (the caller numbers it: "Pantalla 12").
 export function cleanScreenName(fileName: string): string {
   const stem = fileStem(fileName).trim();
-  const plain = stripAccents(stem);
+  const plain = noAccents(stem);
   if (!stem || AUTO_NAMES.some((re) => re.test(plain))) return "";
   const words = stem
     .replace(/[_\-.+]+/g, " ")
@@ -71,7 +71,7 @@ export function nextScreenNumber(cast: Pick<CastMember, "id" | "name" | "kind">[
 // A screen's id from its name ("Stock buscar" → "pantalla-stock-buscar"), never one the cast already uses.
 export function uniqueScreenId(name: string, takenIds: Iterable<string>): string {
   const taken = new Set(takenIds);
-  const slug = stripAccents(name)
+  const slug = noAccents(name)
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
@@ -151,7 +151,7 @@ export type ScreenNameProblem = { line: number; text: string; reason: string };
 export const ANSWER_FORMAT = "archivo | nombre | qué muestra | celular o pc";
 
 export function readDevice(text: string): ScreenDevice | undefined {
-  const t = stripAccents(text).toLowerCase().trim();
+  const t = noAccents(text).toLowerCase().trim();
   if (/^(celular|cel|movil|telefono|phone|mobile|smartphone|iphone|android|tablet)\b/.test(t)) return "phone";
   if (/^(pc|computadora|compu|desktop|escritorio|web|notebook|laptop|computer|mac)\b/.test(t)) return "pc";
   return undefined;
@@ -174,7 +174,7 @@ export function parseScreenNames(text: string): { rows: ScreenNameRow[]; problem
     t = t.replace(/^(?:[-*•]|\d{1,3}[.)])\s+/, "").replace(/^\|/, "").replace(/\|$/, "");
     const cells = t.split("|").map((c) => c.trim().replace(/^[`*"“”']+|[`*"“”']+$/g, "").trim());
     if (cells.every((c) => /^:?-{2,}:?$/.test(c) || !c)) return;
-    if (/^archivo$/i.test(stripAccents(cells[0])) || /^file( ?name)?$/i.test(cells[0])) return;
+    if (/^archivo$/i.test(noAccents(cells[0])) || /^file( ?name)?$/i.test(cells[0])) return;
     if (cells.length < 3) {
       problems.push({ line, text: raw, reason: `Tiene ${cells.length} columnas y van 4: ${ANSWER_FORMAT}.` });
       return;
@@ -190,7 +190,7 @@ export function parseScreenNames(text: string): { rows: ScreenNameRow[]; problem
 }
 
 // How file names compare: no folders, case, accents or separators; the extension apart.
-const fileKey = (s: string) => stripAccents(s.split(/[\\/]/).pop() ?? s).toLowerCase().replace(/[\s_-]+/g, " ").trim();
+const fileKey = (s: string) => noAccents(s.split(/[\\/]/).pop() ?? s).toLowerCase().replace(/[\s_-]+/g, " ").trim();
 const stemKey = (s: string) => fileKey(fileStem(s));
 
 // Matches the answer's rows to the screens by file name: the full name first, then the name without its extension
@@ -270,21 +270,21 @@ export function screensBlock(cast: CastMember[], brief: { piece?: string; screen
   const list = screensForWriter(cast, every ? undefined : brief.screens);
   if (!list) return "";
   return every
-    ? `The series' real screens (kind "screen", confirmed real screenshots of the app as it is today), by id, @ref, device, name and what each shows. Pick the screen whose function matches what the scene shows; never one whose function does not fit. A cast member with "pending": true is not confirmed yet: never use it.\n${list}`
+    ? `The series' real screens (kind "screen", confirmed real screenshots of the app as it is today), by id, @ref, device, name and what each shows. Pick the screen whose function matches what the scene shows; never one whose function does not fit.\n${list}`
     : `The real screens this piece may show (kind "screen", picked in the brief; confirmed real screenshots of the app as it is today), by id, @ref, device, name and what each shows. Only these may appear in a screen shot: pick the one whose function matches what the scene shows; never another screen of the series, and never one whose function does not fit.\n${list}`;
 }
 
 // "Lo que existe hoy" lines offered from confirmed screens (each one unchecked until the person ticks it): its name and
 // what it shows, unless the list already says it.
 export function worksTodayOffers(screens: Pick<CastMember, "id" | "name" | "identity">[], worksToday: string[]): { id: string; line: string }[] {
-  const have = worksToday.map((w) => stripAccents(w).toLowerCase());
+  const have = worksToday.map((w) => noAccents(w).toLowerCase());
   const out: { id: string; line: string }[] = [];
   for (const s of screens) {
     const shows = s.identity.trim();
     if (!shows) continue;
     const line = `${s.name}: ${shows}`.slice(0, 600);
-    const key = stripAccents(shows).toLowerCase();
-    if (have.some((w) => w.includes(key) || w === stripAccents(line).toLowerCase())) continue;
+    const key = noAccents(shows).toLowerCase();
+    if (have.some((w) => w.includes(key) || w === noAccents(line).toLowerCase())) continue;
     out.push({ id: s.id, line });
   }
   return out;

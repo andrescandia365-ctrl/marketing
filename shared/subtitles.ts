@@ -2,6 +2,7 @@
 // shown in, the cues on the piece's clock, and the same cues as an .srt file. Pure: the studio, the render page, the
 // contact sheet and render.mjs's .srt all read what these return, so the subtitle on screen and the file agree.
 import { elementTimes, type MotionScene, type TimedScene } from "./motion.ts";
+import { noAccents } from "./text.ts";
 
 // A word's time in seconds from the start of its voice: [start, end].
 export type WordSpan = [number, number];
@@ -19,9 +20,7 @@ export const subtitleWords = (text: string): string[] => text.split(/\s+/).filte
 
 // Letters and digits only, lowercase and without accents: "¿Pedís?" and "pedis" compare equal.
 export function plainWord(word: string): string {
-  return word
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
+  return noAccents(word)
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]/gu, "");
 }

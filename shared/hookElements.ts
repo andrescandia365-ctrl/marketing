@@ -2,6 +2,7 @@
 // Missing on an old story, hook, scene or concept means none. At most three per hook.
 import { z } from "zod";
 import { safeBands, type Rect } from "./safeZone.ts";
+import { noAccents } from "./text.ts";
 
 // The tool's watermark band, same shape as stillLayout's KeepOut, without importing it (that file imports series).
 export type WatermarkBand = { corner: string; w: number; h: number };
@@ -45,9 +46,7 @@ export type ElementSet = {
 };
 
 const fold = (s: string) =>
-  s
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
+  noAccents(s)
     .toLowerCase();
 
 export function isElementSetId(value: string): value is ElementSetId {

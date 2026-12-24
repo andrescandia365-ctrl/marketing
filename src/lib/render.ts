@@ -1,7 +1,7 @@
 // Turns the storyboard into a video in the browser. Each shot plays its uploaded clip, or its still with a
 // slow push-in, or a colour card; shots crossfade; the caption, the speaker's name and line, and the
 // disclosure line are drawn on top. Clips' own sound can be mixed in. Encoded with WebCodecs through mediabunny, faster than real time.
-import { ALL_FORMATS, AudioBufferSink, BlobSource, CanvasSink, Input, type WrappedCanvas } from "mediabunny";
+import type { Input, WrappedCanvas } from "mediabunny";
 import type { Board, Brief, Role } from "../../shared/schema.ts";
 import { isPhoneFrame, safeRect } from "../../shared/safeZone.ts";
 import { storyTextLayout } from "../../shared/storyText.ts";
@@ -12,7 +12,7 @@ import { ensureFont } from "./fonts.ts";
 import { timeShots, totalSeconds, type TimedShot } from "../../shared/template.ts";
 import { VOICE_LEAD } from "../../shared/shotKit.ts";
 import { drawSketch, type SketchSetup } from "./sketch.ts";
-import { openVideo, videoCodec, type RenderResult } from "./encode.ts";
+import { openVideo, videoCodec, videoLibrary, type RenderResult } from "./encode.ts";
 import { loadImage } from "./files.ts";
 
 const FPS = 30;
@@ -361,6 +361,7 @@ type OpenClip = { input: Input; frames: AsyncGenerator<WrappedCanvas | null, voi
 
 // Frames of a clip at exactly the times its shot needs; a clip shorter than its shot holds its last frame.
 async function openClip(blob: Blob, shot: TimedShot, w: number, h: number, fullFrame: boolean, from = 0): Promise<OpenClip> {
+  const { ALL_FORMATS, BlobSource, CanvasSink, Input } = await videoLibrary();
   const input = new Input({ source: new BlobSource(blob), formats: ALL_FORMATS });
   const track = await input.getPrimaryVideoTrack();
   if (!track) throw new Error(`El clip de la toma ${shot.index + 1} no tiene video.`);
@@ -470,6 +471,7 @@ async function mixSound(
       any = true;
     }
   }
+  const { ALL_FORMATS, AudioBufferSink, BlobSource, Input } = await videoLibrary();
   for (const shot of shots) {
     const m = media[shot.index] ?? {};
     const clipGain = options.clipGain?.[shot.index] ?? 1;

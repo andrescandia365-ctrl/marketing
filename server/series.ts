@@ -17,6 +17,7 @@ import {
   CAST_MAX,
   PUPPET_MAX_LAYERS,
   ScreenVideoSchema,
+  bibleForWriter,
   markdownToSeries,
   seriesId,
   seriesToMarkdown,
@@ -47,7 +48,8 @@ function removeLibraryFile(id: string, name: string) {
   if (path) rmSync(path, { force: true });
 }
 
-type Series = SeriesInfo & { text: string };
+// text: the bible's file. forWriter: what of it goes to the writer with every request (bibleForWriter).
+type Series = SeriesInfo & { text: string; forWriter: string };
 
 let SERIES: Series[] = load();
 
@@ -78,13 +80,14 @@ function toSeries(id: string, text: string): Series {
     hookLibrary: f.hookLibrary,
     hookPrevious: f.hookPrevious,
     text,
+    forWriter: bibleForWriter(f),
   };
 }
 
 export class SeriesError extends Error {}
 
 export function listSeries(): SeriesInfo[] {
-  return SERIES.map(({ text: _text, ...info }) => info);
+  return SERIES.map(({ text: _text, forWriter: _forWriter, ...info }) => info);
 }
 
 export function getSeries(id: string): Series | undefined {

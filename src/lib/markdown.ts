@@ -7,6 +7,7 @@ import { BEAT_INFO, ROLE_LABEL, formatTime, timeShots, totalSeconds } from "../.
 import { editsFrom, shotFrames, type FrameSource } from "../../shared/transformScreen.ts";
 import { embudoMarkdown } from "../../shared/funnel.ts";
 import { elementosMarkdown } from "../../shared/hookElements.ts";
+import { noAccents } from "../../shared/text.ts";
 
 export type LogEntry = { at: number; shot?: number; text: string; outcome?: string };
 
@@ -183,10 +184,7 @@ ${direction}
 
 export function slug(text: string): string {
   return (
-    text
-      .toLowerCase()
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
+    noAccents(text.toLowerCase())
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-|-$/g, "")
       .slice(0, 50) || "pieza"

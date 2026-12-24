@@ -10,6 +10,7 @@ import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promise
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import { ClockError, decodeWav, encodeWav, synthDrumStem, type Pcm } from "../shared/clock.ts";
+import { ffmpegAvailable } from "./finalRender.ts";
 import { PROJECTS_DIR } from "./projects.ts";
 
 export const DEMUCS_MODEL = /^[a-z0-9_]{1,40}$/.test(process.env.DEMUCS_MODEL ?? "") ? process.env.DEMUCS_MODEL! : "htdemucs";
@@ -83,12 +84,6 @@ export function demucsAvailable(): boolean {
   return Boolean(demucsCommand());
 }
 
-let ffmpeg: boolean | undefined;
-function ffmpegHere(): boolean {
-  ffmpeg ??= spawnSync("ffmpeg", ["-version"], { stdio: "ignore" }).status === 0;
-  return ffmpeg;
-}
-
 // The file's kind from its first bytes (the extension Demucs gets; ffmpeg reads anything but WAV for it).
 export function audioKind(bytes: Uint8Array): "wav" | "mp3" | "m4a" | "flac" | "ogg" | "webm" | "audio" {
   const ascii = (from: number, to: number) => String.fromCharCode(...bytes.subarray(from, to));
@@ -159,7 +154,7 @@ async function splitNow(song: Uint8Array): Promise<{ drums: Uint8Array; vocals: 
   const command = demucsCommand(true);
   if (!command) throw new ClockError("No está Demucs y no subiste el stem de batería. El reloj no mide el beat en el master.");
   const kind = audioKind(song);
-  if (kind !== "wav" && !ffmpegHere()) throw new ClockError("Para leer mp3 o m4a, Demucs necesita ffmpeg y acá no está. Instalalo o subí el tema en WAV.");
+  if (kind !== "wav" && !ffmpegAvailable()) throw new ClockError("Para leer mp3 o m4a, Demucs necesita ffmpeg y acá no está. Instalalo o subí el tema en WAV.");
   await mkdir(stemsDir(), { recursive: true });
   const work = await mkdtemp(join(stemsDir(), "tmp-"));
   try {

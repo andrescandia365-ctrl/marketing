@@ -4,6 +4,7 @@
 // and uiFont stay family names: one that names an uploaded family is loaded from its files, any other from Google Fonts.
 // Pure: the server checks the bytes and names here, the browser resolves what to load here.
 import { z } from "zod";
+import { noAccents } from "./text.ts";
 
 // woff2, woff, TrueType and OpenType, read from the first bytes (the name and the browser's type are not trusted).
 export const FONT_EXTS = ["woff2", "woff", "ttf", "otf"] as const;
@@ -82,9 +83,7 @@ export function guessFontFace(fileName: string): { family: string; weight: numbe
 }
 
 const slug = (text: string) =>
-  text
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
+  noAccents(text)
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
