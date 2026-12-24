@@ -3,7 +3,8 @@
 // where the people are and lets them talk (§2.5 Field Visit). The writer gets the rule from segmentRules; the story's
 // moves must show the format's move (storyProblems); a correspondent the writer had to invent is offered to the cast.
 import type { Brief, Character, Story } from "./schema.ts";
-import { castRef, type CastMember } from "./series.ts";
+import { freeId, newMember, uniqueRef } from "./castRefs.ts";
+import type { CastMember } from "./series.ts";
 import type { Move } from "./moves.ts";
 import { noAccents } from "./text.ts";
 
@@ -91,33 +92,19 @@ export function correspondentMember(
   c: Pick<Character, "id" | "name" | "voice" | "identity">,
   cast: (Pick<CastMember, "id"> & Partial<Pick<CastMember, "ref">>)[],
 ): CastMember {
-  const taken = new Set(cast.map((m) => m.id));
-  const refs = new Set(cast.map((m) => (m.ref ?? "").toLowerCase()).filter(Boolean));
   const slug = (s: string) =>
     noAccents(s.toLowerCase())
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-|-$/g, "")
       .slice(0, 36);
   const base = /^[a-z0-9-]{1,40}$/.test(c.id) ? c.id : slug(c.name) || INVENTED_CORRESPONDENT;
-  let id = base;
-  for (let n = 2; taken.has(id); n++) id = `${base.slice(0, 36)}-${n}`;
   const name = c.name.trim().slice(0, 60) || "Corresponsal";
-  // One @ name per member: Grok cannot tell two cast references with the same name apart.
-  const stem = castRef(name).slice(0, 27);
-  let ref = castRef(name);
-  for (let k = 2; refs.has(ref.toLowerCase()); k++) ref = `${stem}${k}`;
-  return {
-    id,
+  return newMember({
+    id: freeId(base, cast),
     name,
-    ref,
+    ref: uniqueRef(name, cast.map((m) => ({ ref: m.ref ?? "" }))),
     kind: "character",
     identity: c.identity.trim().slice(0, 600),
     note: `Corresponsal de la serie: sale «en el lugar», escala lo absurdo y vuelve al problema real.${c.voice.trim() ? ` Cómo habla: ${c.voice.trim()}` : ""}`.slice(0, 600),
-    image: "",
-    sheet: "",
-    puppet: { layers: [] },
-    rig: { file: "", clips: { idle: "", walk: "", turnL: "", turnR: "", point: "" } },
-    refs: [],
-    views: [],
-  };
+  });
 }

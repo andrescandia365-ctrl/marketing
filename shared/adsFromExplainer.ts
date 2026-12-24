@@ -7,6 +7,7 @@
 import { AD_MAX_SECONDS, LEVELS, PIECE_TEXT_MAX, nextId, pieceShare, type AdsState, type Budget, type Cta, type Hook, type Meat } from "./ads.ts";
 import { MASCOT_ASSET } from "./mascot.ts";
 import { blankScene, kineticHookSeconds, kineticLeave, newMotionPiece, readingNeed, type MotionPiece, type MotionScene, type MotionScript, type MotionTone } from "./motion.ts";
+import { secondsText } from "./text.ts";
 
 export const EXPLAINER_KINDS = ["meat", "cta"] as const;
 export type ExplainerKind = (typeof EXPLAINER_KINDS)[number];
@@ -67,7 +68,6 @@ export type ClipFit = {
 };
 
 const tenth = (n: number) => Math.round(n * 10) / 10;
-const secs = (n: number) => `${tenth(n).toString().replace(".", ",")} s`;
 // Within a tenth of a second counts as the same length (frame rounding).
 const SAME = 0.1;
 
@@ -83,8 +83,8 @@ export function fitClip(videoSeconds: number, pieceSeconds: number, start = 0): 
       end: tenth(video),
       fit: short ? "short" : "whole",
       note: short
-        ? `El explicativo dura ${secs(video)} y la pieza ${secs(piece)}: el último cuadro queda quieto ${secs(piece - video)}.`
-        : `Entra entero: dura ${secs(video)} y la pieza ${secs(piece)}.`,
+        ? `El explicativo dura ${secondsText(video)} y la pieza ${secondsText(piece)}: el último cuadro queda quieto ${secondsText(piece - video)}.`
+        : `Entra entero: dura ${secondsText(video)} y la pieza ${secondsText(piece)}.`,
     };
   }
   const from = tenth(Math.min(Math.max(0, Number.isFinite(start) ? start : 0), video - piece));
@@ -93,7 +93,7 @@ export function fitClip(videoSeconds: number, pieceSeconds: number, start = 0): 
     start: from,
     end,
     fit: "cut",
-    note: `El explicativo dura ${secs(video)} y la pieza ${secs(piece)}: se usa de ${secs(from)} a ${secs(end)} y el resto queda afuera.`,
+    note: `El explicativo dura ${secondsText(video)} y la pieza ${secondsText(piece)}: se usa de ${secondsText(from)} a ${secondsText(end)} y el resto queda afuera.`,
   };
 }
 
@@ -140,7 +140,7 @@ export type AdSeed = { id: string; kind: TargetKind; text: string; onScreenText:
 // What goes into the brief's notes, so the writer (when there is one) builds the explainer on the piece's words.
 export function seedNotes(seed: AdSeed): string {
   const who = seed.presenter === "mascot" ? " Lo dice la mascota de la serie en cámara (escenas de personaje con la mascota en código)." : "";
-  return `Desde Publicidad (${seed.id}, ${EXPLAINER_KIND_LABEL[seed.kind]}, ${secs(seed.seconds)} en el anuncio): «${seed.text.trim()}»${who}`;
+  return `Desde Publicidad (${seed.id}, ${EXPLAINER_KIND_LABEL[seed.kind]}, ${secondsText(seed.seconds)} en el anuncio): «${seed.text.trim()}»${who}`;
 }
 
 // The piece's id written into the brief's notes by seedNotes. The last line wins: an older "Desde Publicidad" line
@@ -287,7 +287,7 @@ function scriptShell(seed: AdSeed, scenes: MotionScene[], tone: MotionTone | und
   return {
     problem: problemOf(seed.text),
     title: `${KIND_TITLE[seed.kind]} ${seed.id} como explicativo`,
-    durationNote: `Arranca del texto de ${seed.id}: en el anuncio dura ${secs(seed.seconds)}.`,
+    durationNote: `Arranca del texto de ${seed.id}: en el anuncio dura ${secondsText(seed.seconds)}.`,
     scenes,
     music: { mood: "drive", bpm: 110 },
     note,
@@ -315,7 +315,7 @@ function hookScript(seed: AdSeed, tone?: MotionTone): MotionScript {
     seed,
     [scene],
     tone,
-    `Gancho de ${seed.id}. En el anuncio entran los primeros ${secs(seed.seconds)}; si la escena es más larga es para que el título se lea antes de desarmarse.`,
+    `Gancho de ${seed.id}. En el anuncio entran los primeros ${secondsText(seed.seconds)}; si la escena es más larga es para que el título se lea antes de desarmarse.`,
   );
 }
 
@@ -333,7 +333,7 @@ export function starterScript(seed: AdSeed, tone?: MotionTone): MotionScript {
       voice: line.voice,
       seconds: line.seconds,
     }));
-    return scriptShell(seed, scenes, tone, `Cuerpo de ${seed.id}, partido en oraciones. El anuncio dura ${secs(seed.seconds)}: las escenas suman ese tiempo.`);
+    return scriptShell(seed, scenes, tone, `Cuerpo de ${seed.id}, partido en oraciones. El anuncio dura ${secondsText(seed.seconds)}: las escenas suman ese tiempo.`);
   }
   const lines = sentencesOf(seed.text);
   const scenes: MotionScene[] = lines.map((line, i) => ({ ...blankScene("hook"), title: titleOf(i === 0 && seed.onScreenText.trim() ? seed.onScreenText : line), voice: line, seconds: sceneSecondsFor(line) }));
@@ -371,7 +371,7 @@ export function mascotScript(seed: AdSeed, tone?: MotionTone): MotionScript {
   return {
     problem: problemOf(seed.text),
     title: `${what.charAt(0).toUpperCase()}${what.slice(1)} ${seed.id} dicho por la mascota`,
-    durationNote: `Arranca del texto de ${seed.id}: en el anuncio dura ${secs(seed.seconds)}.`,
+    durationNote: `Arranca del texto de ${seed.id}: en el anuncio dura ${secondsText(seed.seconds)}.`,
     scenes,
     music: { mood: "drive", bpm: 110 },
     note: `La mascota dice el texto de ${seed.id}. Poné la voz del narrador en cada escena (generada, grabada o subida), generá el video y volvé con «Usar en Publicidad».`,

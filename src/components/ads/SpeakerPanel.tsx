@@ -26,6 +26,7 @@ import type { SeriesInfo, ToolInfo } from "../../../shared/schema.ts";
 import { libraryFileUrl } from "../../lib/api.ts";
 import { CopyButton } from "../CopyButton.tsx";
 import { Button, Segmented, Spinner, inputClass } from "../ui.tsx";
+import { secondsText } from "../../../shared/text.ts";
 
 type Props = {
   piece: Piece;
@@ -39,7 +40,6 @@ type Props = {
   onMascot?: (emotion: string) => void;
 };
 
-const s1 = (n: number) => `${(Math.round(n * 10) / 10).toString().replace(".", ",")} s`;
 
 export function SpeakerPanel({ piece, series, tool, format, hasClip, hasVoice, onSave, onMascot }: Props) {
   const candidates = useMemo(() => speakerCandidates(series.cast), [series.cast]);
@@ -156,12 +156,12 @@ export function SpeakerPanel({ piece, series, tool, format, hasClip, hasVoice, o
             <p className={fit.fits ? "text-muted" : "text-neg"}>
               {sequence ? (
                 <>
-                  La línea ({fit.words} palabras) se parte en {slots.length} clips de Grok ({slots.map((s) => `${s.length} s`).join(" + ")}). Cada uno sigue donde terminó el anterior, con el mismo personaje y el mismo lugar. La pieza usa {s1(piece.seconds)}
+                  La línea ({fit.words} palabras) se parte en {slots.length} clips de Grok ({slots.map((s) => `${s.length} s`).join(" + ")}). Cada uno sigue donde terminó el anterior, con el mismo personaje y el mismo lugar. La pieza usa {secondsText(piece.seconds)}
                   {fit.fits ? "." : `: no entra. Acortala a ${wordsFor(piece.seconds)} palabras.`}
                 </>
               ) : (
                 <>
-                  La línea ({fit.words} palabras) se dice en unos {s1(fit.speech)}: pedí en Grok un clip de <b>{fit.clip} s</b>. La pieza usa {s1(piece.seconds)}
+                  La línea ({fit.words} palabras) se dice en unos {secondsText(fit.speech)}: pedí en Grok un clip de <b>{fit.clip} s</b>. La pieza usa {secondsText(piece.seconds)}
                   {fit.fits ? "." : `: no entra y se corta. Acortala a ${wordsFor(piece.seconds)} palabras.`}
                 </>
               )}

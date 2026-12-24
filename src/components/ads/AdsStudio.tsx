@@ -63,6 +63,7 @@ import { storyFonts } from "../../../shared/brandFonts.ts";
 import { lookPhrase } from "../../../shared/prompt.ts";
 import { AdLength } from "./AdLength.tsx";
 import { message } from "../../lib/text.ts";
+import { thousands } from "../../../shared/text.ts";
 
 // "Estáticos de la tanda" downloads only when opened (it brings the still renderer).
 const StaticsPanel = lazy(() => import("./StaticsPanel.tsx").then((m) => ({ default: m.StaticsPanel })));
@@ -94,7 +95,6 @@ type Props = {
   onSeries?: (series: SeriesInfo[]) => void;
 };
 
-const miles = (n: number) => Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 // The status route takes at most 200 ids. Aplicar sends one status, then the next: a save inside a save deadlocks.
 const STATUS_PAGE = 200;
 const findPieceIn = (state: AdsState | null, id: string): Piece | undefined => (state ? [...state.hooks, ...state.meats, ...state.ctas].find((p) => p.id === id) : undefined);
@@ -807,7 +807,7 @@ export function AdsStudio({ series, tools, imageProviders, videoModels, webModel
         state?.metrics.length
           ? (proposal.lines.find((l) => l.id === piece.id) ?? {
               verdict: "sin datos suficientes",
-              why: `${piece.id} sin datos suficientes: 0 impresiones (hacen falta ${miles(minImpressions)}).`,
+              why: `${piece.id} sin datos suficientes: 0 impresiones (hacen falta ${thousands(minImpressions)}).`,
             })
           : undefined
       }

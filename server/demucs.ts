@@ -3,7 +3,7 @@
 // Found by DEMUCS_BIN (a path, e.g. a virtual environment's bin/demucs), else `demucs` on the PATH, else
 // `python3 -m demucs`. Each song is split once: its stems stay in PROJECTS_DIR/.demucs/<model>-<hash>/, so the
 // lyric sync, the Reloj and an explainer's grid reuse the same split.
-import { spawn, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { accessSync, constants, readdirSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
@@ -12,6 +12,7 @@ import { basename, join } from "node:path";
 import { ClockError, decodeWav, encodeWav, synthDrumStem, type Pcm } from "../shared/clock.ts";
 import { ffmpegAvailable } from "./finalRender.ts";
 import { PROJECTS_DIR } from "./projects.ts";
+import { run } from "./run.ts";
 
 export const DEMUCS_MODEL = /^[a-z0-9_]{1,40}$/.test(process.env.DEMUCS_MODEL ?? "") ? process.env.DEMUCS_MODEL! : "htdemucs";
 // A split takes minutes on a computer without a graphics card; past this it is stopped.
@@ -96,29 +97,16 @@ export function audioKind(bytes: Uint8Array): "wav" | "mp3" | "m4a" | "flac" | "
   return "audio";
 }
 
-function run(command: Command, args: string[], cwd: string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const child = spawn(command.cmd, [...command.args, ...args], { cwd, stdio: ["ignore", "pipe", "pipe"] });
-    let err = "";
-    child.stdout.resume();
-    child.stderr.on("data", (chunk: Buffer) => {
-      err = (err + chunk.toString()).slice(-2000);
-    });
-    const timer = setTimeout(() => {
-      child.kill("SIGKILL");
-      reject(new ClockError("Demucs tardó más de 30 minutos y lo corté. Subí el stem de batería."));
-    }, TIMEOUT_MS);
-    child.on("error", (error) => {
-      clearTimeout(timer);
-      reject(new ClockError(`No pude correr Demucs (${command.label}): ${error.message}`));
-    });
-    child.on("close", (code) => {
-      clearTimeout(timer);
-      if (code === 0) resolve();
-      else reject(new ClockError(`Demucs falló: ${err.trim().split("\n").slice(-3).join(" ") || `salió con código ${code}.`}`));
-    });
+const runDemucs = (command: Command, args: string[], cwd: string): Promise<void> =>
+  run(command.cmd, [...command.args, ...args], {
+    cwd,
+    timeoutMs: TIMEOUT_MS,
+    say: {
+      slow: "Demucs tardó más de 30 minutos y lo corté. Subí el stem de batería.",
+      missing: (why) => `No pude correr Demucs (${command.label}): ${why}`,
+      failed: (errors, code) => `Demucs falló: ${errors.split("\n").slice(-3).join(" ") || `salió con código ${code}.`}`,
+    },
   });
-}
 
 export type Stems = { drums: Uint8Array; vocals: Uint8Array | null; cached: boolean };
 
@@ -160,7 +148,7 @@ async function splitNow(song: Uint8Array): Promise<{ drums: Uint8Array; vocals: 
   try {
     const input = join(work, `tema.${kind}`);
     await writeFile(input, song);
-    await run(command, ["-n", DEMUCS_MODEL, "--out", join(work, "out"), input], work);
+    await runDemucs(command, ["-n", DEMUCS_MODEL, "--out", join(work, "out"), input], work);
     const out = join(work, "out", DEMUCS_MODEL, "tema");
     const drums = await readFile(join(out, "drums.wav")).then(
       (b) => new Uint8Array(b),

@@ -4,24 +4,7 @@
 import { join } from "node:path";
 import { logFile } from "../logFile.ts";
 import { PROJECTS_DIR } from "../projects.ts";
-
-// where: "web" for what the person made by hand on a website and noted in the app ("Lo generé afuera"); missing on
-// API calls. project and slot say which clip it was for (a story's project id and "toma-03", or "ads:<series>" and a
-// piece's clip), so each slot can show what was made for it.
-export type SpendEntry = {
-  at: string;
-  provider: string;
-  model: string;
-  kind: "imagen" | "video";
-  seconds?: number;
-  usd: number;
-  where?: "web";
-  label?: string;
-  resolution?: string;
-  project?: string;
-  slot?: string;
-  count?: number;
-};
+import { type SpendEntry } from "../../shared/mediaModels.ts";
 
 const log = logFile<SpendEntry>(join(PROJECTS_DIR, ".gastos-media.json"), 500, (raw) => {
   const entries = (raw as { entries?: unknown } | null)?.entries;

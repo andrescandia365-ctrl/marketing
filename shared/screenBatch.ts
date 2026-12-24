@@ -2,7 +2,7 @@
 // "screen"), marked pending until the person reviews it in "Revisá las pantallas" and confirms it. Pure helpers: the
 // name a file gets, unique ids and @refs, the device guess, the copy/paste round trip with claude.ai (the prompt and
 // the parser of its answer, matched back by file name), the order after review and what the writers read.
-import { extraRefName, seriesRefNames } from "./castRefs.ts";
+import { newMember, uniqueRef } from "./castRefs.ts";
 import { castRef, type CastMember } from "./series.ts";
 import { noAccents } from "./text.ts";
 
@@ -83,11 +83,6 @@ export function uniqueScreenId(name: string, takenIds: Iterable<string>): string
   }
 }
 
-// The screen's @ref from its name, never one the series uses (any case): the same rule as the extra references.
-export function uniqueScreenRef(name: string, cast: { ref: string; refs?: { ref: string }[] }[]): string {
-  return extraRefName("", name, seriesRefNames(cast));
-}
-
 // Portrait pictures are a phone's; square or landscape ones a computer's.
 export function guessDevice(width: number, height: number): ScreenDevice {
   return height > width * 1.15 ? "phone" : "pc";
@@ -99,23 +94,17 @@ export function screenMember(
   cast: CastMember[],
 ): CastMember {
   const name = (input.name?.replace(/\s+/g, " ").trim() || cleanScreenName(input.fileName) || `Pantalla ${nextScreenNumber(cast)}`).slice(0, 60);
-  return {
+  return newMember({
     id: uniqueScreenId(name, cast.map((m) => m.id)),
     name,
-    ref: uniqueScreenRef(name, cast),
+    ref: uniqueRef(name, cast),
     kind: "screen",
     // A screen's identity says what it shows, in Spanish (its function).
     identity: (input.shows ?? "").replace(/\s+/g, " ").trim().slice(0, 600),
     note: `${BATCH_NOTE} (${fileBase(input.fileName).slice(0, 120)}).`,
-    image: "",
-    sheet: "",
-    puppet: { layers: [] },
-    rig: { file: "", clips: { idle: "", walk: "", turnL: "", turnR: "", point: "" } },
-    refs: [],
-    views: [],
     ...(input.device && { device: input.device }),
     pending: true,
-  };
+  });
 }
 
 // A screen renamed in the grid: its @ref follows the name until it was edited by hand (as in the cast card). An empty
@@ -124,7 +113,7 @@ export function renameScreen(member: CastMember, name: string, cast: CastMember[
   const auto = member.ref.replace(/\d+$/, "") === castRef(member.name).replace(/\d+$/, "");
   if (!auto) return { ...member, name };
   const others = cast.filter((m) => m.id !== member.id);
-  return { ...member, name, ref: uniqueScreenRef(name, others) };
+  return { ...member, name, ref: uniqueRef(name, others) };
 }
 
 // «Quitar» in the review grid: the screens to drop on the server, and whether they go now. Removing the last pending

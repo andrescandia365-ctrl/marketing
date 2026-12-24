@@ -2,10 +2,11 @@
 // the voices, the narration in one file, the setups fixed into the series' cast and the video. The media and the
 // autosave live in useProject; this view holds what only production does with them.
 import { lazy, type Dispatch, type SetStateAction } from "react";
+import { freeId, newMember, uniqueRef } from "../../shared/castRefs.ts";
 import { lineEmotion, withClipMusic, type AudioSettings, type CharacterVoice, type VoiceMode } from "../../shared/audio.ts";
 import { buildCopyPrompt, lookPhrase } from "../../shared/prompt.ts";
 import type { Board, Brief, SeriesInfo, Setup, Shot, Status, Story, ToolInfo } from "../../shared/schema.ts";
-import { DEFAULT_TEXT_STYLE, castRef, hasLook, seriesId, type CastMember, type TextStyle } from "../../shared/series.ts";
+import { DEFAULT_TEXT_STYLE, hasLook, seriesId, type CastMember, type TextStyle } from "../../shared/series.ts";
 import { BEAT_INFO, formatTime, timeShots } from "../../shared/template.ts";
 import { generatesImage, shotFrames, type FrameSource } from "../../shared/transformScreen.ts";
 import { propagateSetupIdentity, undoSetupIdentity, type SetupIdentityEdit } from "../../shared/setupEdit.ts";
@@ -166,26 +167,8 @@ export function ProductionView({
     const cast = pieceSeries?.cast ?? [];
     let castId = setup.castId;
     if (!castId || !cast.some((m) => m.id === castId)) {
-      const base = seriesId(setup.name);
-      castId = base;
-      for (let n = 2; cast.some((m) => m.id === castId); n++) castId = `${base}-${n}`;
-      let ref = castRef(setup.name);
-      const taken = new Set(cast.map((m) => m.ref.toLowerCase()));
-      for (let n = 2; taken.has(ref.toLowerCase()); n++) ref = `${castRef(setup.name)}${n}`;
-      const { series } = await api.upsertCast(seriesKey, {
-        id: castId,
-        name: setup.name.slice(0, 60),
-        ref,
-        kind,
-        identity: setup.identity,
-        note: "",
-        image: "",
-        sheet: "",
-        puppet: { layers: [] },
-        rig: { file: "", clips: { idle: "", walk: "", turnL: "", turnR: "", point: "" } },
-        refs: [],
-        views: [],
-      });
+      castId = freeId(seriesId(setup.name), cast);
+      const { series } = await api.upsertCast(seriesKey, newMember({ id: castId, name: setup.name.slice(0, 60), ref: uniqueRef(setup.name, cast), kind, identity: setup.identity }));
       setStatus((s) => (s ? { ...s, series } : s));
       const linked = castId;
       setBoard((b) => (b ? { ...b, setups: b.setups.map((x) => (x.id === setup.id ? { ...x, castId: linked } : x)) } : b));

@@ -2,19 +2,20 @@
 // with which model and resolution. The server prices it with server/media/modelos-web.md and adds it to the spend log,
 // and the slot lists what was made for it. One request per project feeds every slot on the page.
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { costText } from "../../shared/mediaModels.ts";
+import { costText, type SpendEntry } from "../../shared/mediaModels.ts";
 import { webCost, webModelId, webModelText, type WebModel } from "../../shared/webModels.ts";
-import { api, type WebSpend } from "../lib/api.ts";
+import { api } from "../lib/api.ts";
 import { when } from "../lib/text.ts";
+import { useSavedPick } from "../lib/savedPick.ts";
 
 const PICK_KEY = "lo-genere-afuera-modelo";
 
 // The entries of each project, shared by its slots.
-const store = new Map<string, WebSpend[]>();
+const store = new Map<string, SpendEntry[]>();
 const loading = new Set<string>();
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
-function setEntries(project: string, entries: WebSpend[]) {
+function setEntries(project: string, entries: SpendEntry[]) {
   store.set(project, entries);
   emit();
 }
@@ -27,7 +28,7 @@ function load(project: string) {
     .catch(() => setEntries(project, []))
     .finally(() => loading.delete(project));
 }
-function useEntries(project: string): WebSpend[] {
+function useEntries(project: string): SpendEntry[] {
   useEffect(() => load(project), [project]);
   return useSyncExternalStore(
     (l) => {
@@ -37,15 +38,7 @@ function useEntries(project: string): WebSpend[] {
     () => store.get(project) ?? EMPTY,
   );
 }
-const EMPTY: WebSpend[] = [];
-
-function readPick(): string {
-  try {
-    return localStorage.getItem(PICK_KEY) ?? "";
-  } catch {
-    return "";
-  }
-}
+const EMPTY: SpendEntry[] = [];
 
 type Props = {
   models: WebModel[] | undefined;
@@ -61,7 +54,7 @@ export function MadeOutside({ models, kind = "video", seconds, project, slot }: 
   const list = (models ?? []).filter((m) => m.kind === kind);
   const entries = useEntries(project ?? "").filter((e) => e.slot === slot);
   const [open, setOpen] = useState(false);
-  const [pick, setPick] = useState(readPick);
+  const [pick, setPick] = useSavedPick(PICK_KEY);
   const [length, setLength] = useState(seconds);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -116,14 +109,7 @@ export function MadeOutside({ models, kind = "video", seconds, project, slot }: 
           <select
             className="rounded border border-line bg-white px-1 py-0.5"
             value={webModelId(model)}
-            onChange={(e) => {
-              setPick(e.target.value);
-              try {
-                localStorage.setItem(PICK_KEY, e.target.value);
-              } catch {
-                /* private window */
-              }
-            }}
+            onChange={(e) => setPick(e.target.value)}
             aria-label="Dónde y con qué modelo"
           >
             {list.map((m) => (

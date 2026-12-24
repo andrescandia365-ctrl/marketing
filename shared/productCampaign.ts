@@ -3,7 +3,8 @@
 // landing in the Chat. The writer analyses the product once (FICHA + KIT_CONTRACT + the offer fields); code does the
 // rest. Pure parts: the writer's answer, how it fills the offer, the cast member and the landing message.
 import { z } from "zod";
-import { CAST_MAX, castRef, type CastMember } from "./series.ts";
+import { newMember, nextNumber, uniqueRef } from "./castRefs.ts";
+import { CAST_MAX, type CastMember } from "./series.ts";
 import { EMPTY_OFFER, type Offer } from "./ads.ts";
 
 export const PRODUCT_TEXT_MAX = 30_000;
@@ -99,25 +100,14 @@ export function applyOffer(current: Offer, proposed: Offer, fields: OfferField[]
 export function productMember(wire: ProductWire, cast: Pick<CastMember, "id" | "ref">[], source: string): CastMember {
   if (cast.length >= CAST_MAX) throw new Error(`El elenco ya tiene ${CAST_MAX} integrantes: sacá alguno antes de sumar otro.`);
   const name = clip(wire.cast.name || wire.productName, 60) || "Producto";
-  let n = cast.filter((m) => m.id.startsWith("producto-")).length + 1;
-  while (cast.some((m) => m.id === `producto-${n}`)) n++;
-  const stem = castRef(name).slice(0, 27);
-  let ref = stem;
-  for (let k = 2; cast.some((m) => m.ref === ref); k++) ref = `${stem}${k}`;
-  return {
-    id: `producto-${n}`,
+  return newMember({
+    id: `producto-${nextNumber("producto", cast)}`,
     name,
-    ref,
+    ref: uniqueRef(name, cast),
     kind: "product",
     identity: clip(wire.cast.identity || name, 600),
     note: clip(`Sumado desde «De producto a campaña» (${source}). Subí una foto aprobada del producto.`, 600),
-    image: "",
-    sheet: "",
-    puppet: { layers: [] },
-    rig: { file: "", clips: { idle: "", walk: "", turnL: "", turnR: "", point: "" } },
-    refs: [],
-    views: [],
-  };
+  });
 }
 
 // The Chat message that asks the landing generator for this product: the KIT_CONTRACT, and the inputs only the person

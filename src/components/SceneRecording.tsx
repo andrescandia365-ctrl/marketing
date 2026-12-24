@@ -4,7 +4,7 @@
 import { elementTimes, SCENE_SECONDS, type MotionScene } from "../../shared/motion.ts";
 import { CLIP_RATES, clipRange, clipSeconds, videoAssetOf, type ScreenClip } from "../../shared/screenVideo.ts";
 import type { CastMember } from "../../shared/series.ts";
-import { secondsText } from "./ScreenVideoBox.tsx";
+import { secondsText } from "../../shared/text.ts";
 import { Button, inputClass } from "./ui.tsx";
 
 const smallInput = inputClass.replace("w-full", "");

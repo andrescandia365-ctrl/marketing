@@ -148,3 +148,22 @@ export function falImageInput(model: string, prompt: string, aspect: Aspect): Re
 
 // The image-provider id the existing image picker uses for one API model: "xai:grok-imagine-image".
 export const mediaProviderId = (m: Pick<MediaModel, "provider" | "model">) => `${m.provider}:${m.model}`;
+
+// What one generation cost, as the log keeps it (server/media/spend.ts).
+// where: "web" for what the person made by hand on a website and noted in the app ("Lo generé afuera"); missing on
+// API calls. project and slot say which clip it was for (a story's project id and "toma-03", or "ads:<series>" and a
+// piece's clip), so each slot can show what was made for it.
+export type SpendEntry = {
+  at: string;
+  provider: string;
+  model: string;
+  kind: "imagen" | "video";
+  seconds?: number;
+  usd: number;
+  where?: "web";
+  label?: string;
+  resolution?: string;
+  project?: string;
+  slot?: string;
+  count?: number;
+};

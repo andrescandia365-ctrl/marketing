@@ -27,10 +27,9 @@ import { STILL_FORMAT_INFO, STILL_FORMATS, type KeepOut, type StillFormat, type 
 import { storeZip } from "../../../shared/storeZip.ts";
 import { ads as adsApi, adsFileUrl, api } from "../../lib/api.ts";
 import { copyText, download, loadImage } from "../../lib/files.ts";
-import { brandFontsKey, ensureBrandFonts } from "../../lib/fonts.ts";
 import { canvasBlob, drawStill, layoutOnly, previewKey, readStillPicture } from "../../lib/stillDraw.ts";
 import { Button, Field, Notice, Segmented, Spinner, inputClass } from "../ui.tsx";
-import { AlignField, FitField, KeepOutField, PlacementField, VariantStrip } from "../StillControls.tsx";
+import { AlignField, FitField, KeepOutField, PlacementField, useBrandFontsReady, VariantStrip } from "../StillControls.tsx";
 import { LevelChip } from "./pieces.tsx";
 import { message } from "../../lib/text.ts";
 
@@ -50,7 +49,7 @@ export function StaticsPanel({ series, state, tools, flags, folder, onState }: P
   const [local, setLocal] = useState<Record<string, HookStatic>>(state.statics);
   const [pictures, setPictures] = useState<Record<string, HTMLImageElement>>({});
   const [references, setReferences] = useState<Reference[]>([]);
-  const [fontsReady, setFontsReady] = useState(false);
+  const fontsReady = useBrandFontsReady(series);
   const [copied, setCopied] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState<string>("");
   const [progress, setProgress] = useState("");
@@ -72,17 +71,6 @@ export function StaticsPanel({ series, state, tools, flags, folder, onState }: P
       .then((r) => setReferences(r.fields.references ?? []))
       .catch(() => setReferences([]));
   }, [series.id]);
-
-  useEffect(() => {
-    let alive = true;
-    ensureBrandFonts(series.id, series.brand).then((missing) => {
-      if (alive) setFontsReady(!missing.length);
-    });
-    return () => {
-      alive = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [series.id, brandFontsKey(series.brand)]);
 
   // The saved pictures, read back from estaticos/.
   useEffect(() => {

@@ -1,8 +1,26 @@
-// The controls "Imagen fija" and Publicidad's "Estáticos" share: where the words go, how the picture fits, the tool's
-// watermark, and the strip of variants.
-import type { RefObject } from "react";
+// What "Imagen fija" and Publicidad's "Estáticos" share: the brand's fonts, where the words go, how the picture fits,
+// the tool's watermark, and the strip of variants.
+import { useEffect, useState, type RefObject } from "react";
+import type { Brand } from "../../shared/series.ts";
 import { ALIGNS, ALIGN_LABEL, CORNERS, CORNER_LABEL, PLACEMENTS, PLACEMENT_LABEL, type Align, type Corner, type KeepOut, type Placement, type StillFit, type StillVariant } from "../../shared/stillLayout.ts";
+import { brandFontsKey, ensureBrandFonts } from "../lib/fonts.ts";
 import { Field, Segmented, inputClass } from "./ui.tsx";
+
+// True once the brand's fonts loaded: an export waits for them, and is blocked if one did not load.
+export function useBrandFontsReady(series: { id: string; brand: Brand }): boolean {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    ensureBrandFonts(series.id, series.brand).then((missing) => {
+      if (alive) setReady(!missing.length);
+    });
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [series.id, brandFontsKey(series.brand)]);
+  return ready;
+}
 
 export function PlacementField({ value, onChange }: { value: Placement[]; onChange: (value: Placement[]) => void }) {
   return (

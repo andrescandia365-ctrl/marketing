@@ -3,6 +3,7 @@
 // data, the top share stays (and is approved) and the rest are archived. Voices are read off the ad id (H12v3).
 import { enoughData, hookWatch, MIN_IMPRESSIONS, pieceStats, type MetricRow, type PieceKind, type PieceStats, type PieceStatus } from "./ads.ts";
 import { parseAdId } from "./voiceVariants.ts";
+import { secondsText, thousands } from "./text.ts";
 
 export const DEFAULT_KEEP_SHARE = 0.2;
 // Below this many pieces with data, the panel only shows the ranking. Nothing is archived.
@@ -61,10 +62,8 @@ export type VoiceSelectionLike = { picked: string[]; known: string[] };
 
 export type VoiceChange = { pieceId: string; before: VoiceSelectionLike | null; after: VoiceSelectionLike };
 
-const esInt = (n: number) => Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 const pct = (rate: number) => `${Math.round(rate * 100)} %`;
 const ratePct = (rate: number) => `${(rate * 100).toFixed(1).replace(".", ",")} %`;
-const secs = (n: number) => `${(Math.round(n * 10) / 10).toString().replace(".", ",")} s`;
 
 // H2 before H10. A text sort would put H10 first and split a tie across the cut.
 export function pieceIdOrder(a: string, b: string): number {
@@ -149,16 +148,16 @@ function scoreOf(kind: PieceKind, stats: PieceStats): number {
 function metricText(kind: PieceKind, stats: PieceStats): string {
   if (kind === "hook") {
     const watch = hookWatch(stats);
-    return `${pct(stats.hookRate)} de retención a ${watch.seconds} s con ${esInt(stats.impressions)} impresiones`;
+    return `${pct(stats.hookRate)} de retención a ${watch.seconds} s con ${thousands(stats.impressions)} impresiones`;
   }
-  if (kind === "meat") return `${secs(stats.avgWatch)} de visionado promedio con ${esInt(stats.impressions)} impresiones`;
-  return `${ratePct(stats.convRate)} de conversión y ${ratePct(stats.ctr)} de clics en ${esInt(stats.impressions)} impresiones`;
+  if (kind === "meat") return `${secondsText(stats.avgWatch)} de visionado promedio con ${thousands(stats.impressions)} impresiones`;
+  return `${ratePct(stats.convRate)} de conversión y ${ratePct(stats.ctr)} de clics en ${thousands(stats.impressions)} impresiones`;
 }
 
 function meanText(kind: PieceKind, rows: PieceStats[]): string {
   const n = rows.length || 1;
   if (kind === "hook") return pct(rows.reduce((a, s) => a + s.hookRate, 0) / n);
-  if (kind === "meat") return secs(rows.reduce((a, s) => a + s.avgWatch, 0) / n);
+  if (kind === "meat") return secondsText(rows.reduce((a, s) => a + s.avgWatch, 0) / n);
   const conv = rows.reduce((a, s) => a + s.convRate, 0) / n;
   const ctr = rows.reduce((a, s) => a + s.ctr, 0) / n;
   return `${ratePct(conv)} de conversión y ${ratePct(ctr)} de clics`;
@@ -192,7 +191,7 @@ function rankKind(pieces: NextPiece[], byId: Record<string, PieceStats>, rows: M
   for (const piece of pieces) {
     const stats = byId[piece.id] ?? sumRows(piece.id, []);
     if (!(stats.impressions > 0) || stats.impressions < minImpressions) {
-      lines.push(thinLine(piece, kind, stats.impressions, `${piece.id} sin datos suficientes: ${esInt(stats.impressions)} impresiones (hacen falta ${esInt(minImpressions)}).`));
+      lines.push(thinLine(piece, kind, stats.impressions, `${piece.id} sin datos suficientes: ${thousands(stats.impressions)} impresiones (hacen falta ${thousands(minImpressions)}).`));
     } else enough.push({ piece, stats });
   }
   enough.sort((a, b) => scoreOf(kind, b.stats) - scoreOf(kind, a.stats) || pieceIdOrder(a.piece.id, b.piece.id));
@@ -275,7 +274,7 @@ function voiceLinesFor(
         name: s.voice.name,
         verdict: "sin datos suficientes" as const,
         pick: was,
-        why: `${piece.id} ${s.voice.id}${s.voice.name ? ` (${s.voice.name})` : ""} sin datos suficientes: ${esInt(s.stats.impressions)} impresiones en los anuncios que nombran esa voz (hacen falta ${esInt(minImpressions)}). Queda como estaba.`,
+        why: `${piece.id} ${s.voice.id}${s.voice.name ? ` (${s.voice.name})` : ""} sin datos suficientes: ${thousands(s.stats.impressions)} impresiones en los anuncios que nombran esa voz (hacen falta ${thousands(minImpressions)}). Queda como estaba.`,
       };
     }
     const win = s.voice.id === winner;

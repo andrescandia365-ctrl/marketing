@@ -59,9 +59,9 @@ export function usePromptCopy() {
   return { status, setStatus, shown, setShown, copy };
 }
 
-export function ShownPrompt({ text, rows = 6, className = "" }: { text: string | null; rows?: number; className?: string }) {
+export function ShownPrompt({ text, rows = 6, className = "", label = "Prompt para copiar" }: { text: string | null; rows?: number; className?: string; label?: string }) {
   if (text === null) return null;
-  return <textarea readOnly className={`${inputClass} font-mono text-[11px] ${className}`} rows={rows} value={text} aria-label="Prompt para copiar" onFocus={(e) => e.target.select()} />;
+  return <textarea readOnly className={`${inputClass} font-mono text-[11px] ${className}`} rows={rows} value={text} aria-label={label} onFocus={(e) => e.target.select()} />;
 }
 
 // Code written by Opus in claude.ai (a code scene, the series' mascot): copy the prompt, or with a key ask the writer,
@@ -103,7 +103,7 @@ export function OpusPrompt({
           </Button>
         )}
       </div>
-      <ShownPrompt text={shown} rows={8} />
+      <ShownPrompt text={shown} rows={8} label="Prompt para Opus" />
       <textarea
         className={`${inputClass} font-mono text-[11px]`}
         rows={8}

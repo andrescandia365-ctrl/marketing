@@ -46,11 +46,10 @@ import {
 import { storeZip } from "../../shared/storeZip.ts";
 import { api, projectFileUrl } from "../lib/api.ts";
 import { copyText, download, loadImage } from "../lib/files.ts";
-import { brandFontsKey, ensureBrandFonts } from "../lib/fonts.ts";
 import { slug } from "../lib/markdown.ts";
 import { canvasBlob, drawStill, layoutOnly, readStillPicture } from "../lib/stillDraw.ts";
 import { Button, Field, Notice, Segmented, Spinner, inputClass } from "./ui.tsx";
-import { AlignField, FitField, KeepOutField, PlacementField, VariantStrip } from "./StillControls.tsx";
+import { AlignField, FitField, KeepOutField, PlacementField, useBrandFontsReady, VariantStrip } from "./StillControls.tsx";
 import { FloorTag } from "./EmbudoPicker.tsx";
 import { HookElementsPanel } from "./HookElementsPanel.tsx";
 import type { HookElement } from "../../shared/hookElements.ts";
@@ -212,7 +211,7 @@ export function StillStudio({ projectId, brief, series, tools, initial, aiReady,
   const [piece, setPiece] = useState<StillPiece>(() => migrateStill(initial?.piece, toolKeepOut));
   const [fields, setFields] = useState<SeriesFields | null>(null);
   const [picture, setPicture] = useState<HTMLImageElement | null>(null);
-  const [fontsReady, setFontsReady] = useState(false);
+  const fontsReady = useBrandFontsReady(series);
   const [busy, setBusy] = useState<"" | "menu" | "copy" | "upload" | "export">("");
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
@@ -230,18 +229,6 @@ export function StillStudio({ projectId, brief, series, tools, initial, aiReady,
       .then((r) => setFields(r.fields))
       .catch(() => setFields(null));
   }, [series.id]);
-
-  // The brand fonts: the export waits for them and is blocked if they do not load.
-  useEffect(() => {
-    let alive = true;
-    ensureBrandFonts(series.id, series.brand).then((missing) => {
-      if (alive) setFontsReady(!missing.length);
-    });
-    return () => {
-      alive = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [series.id, brandFontsKey(series.brand)]);
 
   // The saved picture, read back from the project folder.
   useEffect(() => {

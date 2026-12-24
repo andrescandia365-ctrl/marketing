@@ -8,8 +8,7 @@ import type { CastMember } from "../../shared/series.ts";
 import { api, libraryFileUrl } from "../lib/api.ts";
 import { probeScreenVideo } from "../lib/videoProbe.ts";
 import { message } from "../lib/text.ts";
-
-export const secondsText = (s: number) => `${(Math.round(s * 10) / 10).toLocaleString("es-AR")} s`;
+import { secondsText } from "../../shared/text.ts";
 
 export function ScreenVideoBox({
   seriesId,
