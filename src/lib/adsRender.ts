@@ -18,8 +18,10 @@ import type { Piece } from "../../shared/ads.ts";
 import { grokSequence, stretchText } from "../../shared/adsSequence.ts";
 import { fullFrameFor, noticeFor } from "../../shared/adsFilmed.ts";
 import type { Board, Brief, Shot } from "../../shared/schema.ts";
-import { renderVideo, type DrawStyle, type RenderResult, type ShotMedia } from "./render.ts";
+import { renderVideo, type DrawStyle, type ShotMedia } from "./render.ts";
+import type { RenderResult } from "./encode.ts";
 import { TARGET_LUFS } from "./motionAudio.ts";
+import { VOICE_LEAD } from "../../shared/shotKit.ts";
 
 export type PieceLook = { format: Brief["format"]; style: DrawStyle; disclosure: string; fullFrame: boolean; headlines: boolean };
 
@@ -50,8 +52,6 @@ export function pieceShot(piece: Piece): Shot {
   };
 }
 
-export const pieceBoard = (pieces: Piece[]): Board => ({ style: "", setups: [], shots: pieces.map(pieceShot), issues: [] });
-
 // A piece's media, plus how loud its clip plays (0: muted, for a character clip whose lips did not match).
 // `clips` is a meat longer than 15 s: one Grok file per slot, in order. A missing slot renders as a still or a card.
 export type PieceMedia = ShotMedia & { clipGain?: number; clips?: ({ blob: Blob; from?: number } | null)[]; filmed?: boolean };
@@ -73,7 +73,7 @@ function expandPiece(piece: Piece, media: PieceMedia): { shot: Shot; media: Shot
       image: media.image,
       clip: media.clips?.[i]?.blob,
       clipFrom: media.clips?.[i]?.from ?? 0,
-      ...(i === 0 && media.voice ? { voice: media.voice, voiceFor: Math.max(0, playSum - 0.15) } : {}),
+      ...(i === 0 && media.voice ? { voice: media.voice, voiceFor: Math.max(0, playSum - VOICE_LEAD) } : {}),
     },
   }));
 }

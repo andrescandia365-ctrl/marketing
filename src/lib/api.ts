@@ -172,7 +172,6 @@ export const askPrompt = (ask: WriterAsk<unknown>) => call<PromptOnly>(ask.path,
 // Publicidad's writer requests, for copy and paste with claude.ai ("Sin clave", shared/adsHandoff.ts). `part` is which
 // prompt of a request split in several; the prompt's answer says how many there are.
 type Parted = { part?: number; parts?: number };
-export type PartPrompt = PromptOnly & Parted & { keys?: string[] };
 type PieceBody = {
   levels: number[];
   count: number;

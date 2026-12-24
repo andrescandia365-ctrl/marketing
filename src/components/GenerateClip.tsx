@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { costText, estimateCost, mediaProviderId, needsImage, pickDuration, usesImage, type MediaModelInfo } from "../../shared/mediaModels.ts";
 import { api } from "../lib/api.ts";
 import { Button, Spinner } from "./ui.tsx";
+import { message } from "../lib/text.ts";
 
 const PICK_KEY = "generar-clip-modelo";
 
@@ -22,8 +23,6 @@ function savePick(id: string) {
     /* private window: the pick is only for this page */
   }
 }
-
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 type Props = {
   models: MediaModelInfo[] | undefined;

@@ -5,7 +5,7 @@ import { promptCount } from "../../../shared/adsHandoff.ts";
 import type { Handoff } from "../ClaudeHandoff.tsx";
 import { Button, Spinner } from "../ui.tsx";
 import { PartsHandoff } from "./PartsHandoff.tsx";
-import { rememberCount, rememberedCount, takePreset } from "../../lib/handoffWalk.ts";
+import { MoreActions, useCount } from "./PanelParts.tsx";
 import { exactFloor, levelsOf as floorLevels } from "../../../shared/funnel.ts";
 import { EmbudoPicker } from "../EmbudoPicker.tsx";
 import { LevelChip, LevelPicker, Tag, WordsBadge } from "./pieces.tsx";
@@ -38,16 +38,7 @@ type Props = {
 };
 
 export function HooksPanel({ hooks, levels, seconds, split, busy, demo, note, onLevels, onGenerate, onStatus, renderCard, extra, bulk, onMotionBatch, motionBusy = false, handoff = null, presetCount, walkKey }: Props) {
-  const countKey = `${walkKey}:hooks-count`;
-  const [count, setCountState] = useState(() => rememberedCount(countKey, presetCount ?? 50));
-  const setCount = (n: number) => {
-    setCountState(n);
-    rememberCount(countKey, n);
-  };
-  useEffect(() => {
-    if (takePreset(countKey, presetCount)) setCount(presetCount!);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [presetCount, countKey]);
+  const [count, setCount] = useCount(`${walkKey}:hooks-count`, presetCount, 50);
   const [quick, setQuick] = useState(false);
   const [filter, setFilter] = useState<"all" | PieceStatus>("all");
   const pending = hooks.filter((h) => h.status === "pending");
@@ -124,16 +115,7 @@ export function HooksPanel({ hooks, levels, seconds, split, busy, demo, note, on
             disabled={busy || Boolean(blocked)}
           />
         )}
-        {(extra || onMotionBatch) && (
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            {extra}
-            {onMotionBatch && (
-              <Button variant="secondary" className="px-2 py-1 text-xs" onClick={onMotionBatch} disabled={busy || motionBusy}>
-                {motionBusy ? "Armando…" : "Hacer en motion graphics"}
-              </Button>
-            )}
-          </div>
-        )}
+        <MoreActions extra={extra} onMotionBatch={onMotionBatch} busy={busy} motionBusy={motionBusy} />
       </div>
 
       {bulk}

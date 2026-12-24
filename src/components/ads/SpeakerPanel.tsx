@@ -24,7 +24,7 @@ import {
 } from "../../../shared/adsSpeaker.ts";
 import type { SeriesInfo, ToolInfo } from "../../../shared/schema.ts";
 import { libraryFileUrl } from "../../lib/api.ts";
-import { CopyButton } from "../ScriptView.tsx";
+import { CopyButton } from "../CopyButton.tsx";
 import { Button, Segmented, Spinner, inputClass } from "../ui.tsx";
 
 type Props = {

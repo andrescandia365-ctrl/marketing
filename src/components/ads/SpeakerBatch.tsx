@@ -4,8 +4,9 @@ import { useMemo, useState } from "react";
 import type { Piece } from "../../../shared/ads.ts";
 import { speakerBatch, speakerBatchText, speakerCandidates } from "../../../shared/adsSpeaker.ts";
 import type { SeriesInfo } from "../../../shared/schema.ts";
-import { CopyButton } from "../ScriptView.tsx";
+import { CopyButton } from "../CopyButton.tsx";
 import { Button, inputClass } from "../ui.tsx";
+import { downloadText } from "../../lib/files.ts";
 
 type Props = {
   pieces: Piece[];
@@ -43,15 +44,6 @@ export function SpeakerBatch({ pieces, series, format, label }: Props) {
         Que lo digan los personajes (lote)
       </Button>
     );
-  }
-
-  function download() {
-    const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `personajes-${label}-${series.id}.txt`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   return (
@@ -97,7 +89,7 @@ export function SpeakerBatch({ pieces, series, format, label }: Props) {
           {batch.entries.length > 0 && (
             <div className="flex flex-wrap gap-2">
               <CopyButton text={text} idle={`Copiar los ${batch.entries.length} prompts`} />
-              <Button variant="ghost" className="px-2 py-1 text-xs" onClick={download}>
+              <Button variant="ghost" className="px-2 py-1 text-xs" onClick={() => downloadText(text, `personajes-${label}-${series.id}.txt`)}>
                 Descargar .txt
               </Button>
             </div>

@@ -5,6 +5,8 @@
 import { useEffect, useState } from "react";
 import { stripFences, type CodeProblem, type SceneCode } from "../../shared/codeScene.ts";
 import { Button, Spinner, inputClass } from "./ui.tsx";
+import { message } from "../lib/text.ts";
+import { OpusPrompt, usePromptCopy } from "./CopyButton.tsx";
 
 export type CodeTools = {
   // The prompt for this scene, with these pictures and the person's note.
@@ -27,9 +29,9 @@ export function CodeScenePanel({ sceneId, code, options, tools }: Props) {
   const [note, setNote] = useState("");
   const [draft, setDraft] = useState(code?.source ?? "");
   const [problems, setProblems] = useState<CodeProblem[]>([]);
-  const [status, setStatus] = useState("");
+  const copier = usePromptCopy();
+  const { status, setStatus } = copier;
   const [busy, setBusy] = useState<"" | "test" | "ai">("");
-  const [shown, setShown] = useState<string | null>(null);
   // A code saved from elsewhere (undo, another tab of the studio) shows up in the box.
   useEffect(() => {
     setDraft(code?.source ?? "");
@@ -37,19 +39,6 @@ export function CodeScenePanel({ sceneId, code, options, tools }: Props) {
   }, [code?.source, code?.assets]);
 
   const prompt = () => tools.prompt(sceneId, assets, note);
-
-  async function copy() {
-    const text = prompt();
-    try {
-      await navigator.clipboard.writeText(text);
-      setStatus("Prompt copiado. Pegalo en claude.ai (Opus) y traé acá el bloque de código que te devuelva.");
-      setShown(null);
-    } catch {
-      // Without clipboard access the prompt shows below to copy by hand.
-      setShown(text);
-      setStatus("No pude copiar solo: seleccioná el texto de abajo y copialo.");
-    }
-  }
 
   async function test(source: string) {
     const clean = stripFences(source);
@@ -79,7 +68,7 @@ export function CodeScenePanel({ sceneId, code, options, tools }: Props) {
       setBusy("");
       await test(reply);
     } catch (e) {
-      setStatus(e instanceof Error ? e.message : String(e));
+      setStatus(message(e));
     } finally {
       setBusy("");
     }
@@ -110,28 +99,15 @@ export function CodeScenePanel({ sceneId, code, options, tools }: Props) {
         </fieldset>
       )}
       <input className={`${inputClass} py-1 text-xs`} value={note} placeholder="Qué querés que haga la animación (opcional)" aria-label="Qué querés que haga" onChange={(e) => setNote(e.target.value)} />
-      <div className="flex flex-wrap gap-2">
-        <Button variant="secondary" className="px-2 py-1 text-xs" onClick={copy}>
-          Copiar el prompt para Opus
-        </Button>
-        <Button variant="ghost" className="px-2 py-1 text-xs" onClick={() => setShown((s) => (s === null ? prompt() : null))}>
-          {shown === null ? "Ver el prompt" : "Ocultar el prompt"}
-        </Button>
-        {tools.ai && (
-          <Button variant="secondary" className="px-2 py-1 text-xs" disabled={busy !== ""} onClick={ask}>
-            {busy === "ai" ? <Spinner /> : null} Que la IA escriba la animación
-          </Button>
-        )}
-      </div>
-      {shown !== null && <textarea className={`${inputClass} font-mono text-[11px]`} rows={8} readOnly value={shown} aria-label="Prompt para Opus" onFocus={(e) => e.target.select()} />}
-      <textarea
-        className={`${inputClass} font-mono text-[11px]`}
-        rows={8}
-        value={draft}
-        spellCheck={false}
+      <OpusPrompt
+        copier={copier}
+        prompt={prompt}
+        next="Prompt copiado. Pegalo en claude.ai (Opus) y traé acá el bloque de código que te devuelva."
+        ask={tools.ai ? { label: "Que la IA escriba la animación", working: busy === "ai", disabled: busy !== "", run: () => void ask() } : null}
+        draft={draft}
+        onDraft={setDraft}
         placeholder="Pegá acá el código (la respuesta entera de Opus sirve: la app saca el bloque de código)"
-        aria-label="Pegá acá el código"
-        onChange={(e) => setDraft(e.target.value)}
+        label="Pegá acá el código"
       />
       <div className="flex flex-wrap items-center gap-2">
         <Button className="px-2 py-1 text-xs" disabled={busy !== "" || !draft.trim()} onClick={() => test(draft)}>

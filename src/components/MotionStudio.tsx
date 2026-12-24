@@ -86,7 +86,6 @@ import {
   arrangeScenes,
   decodeAudio,
   layerAssets,
-  loadImage,
   loadPieceMedia,
   loadSeriesImages,
   makeWorld,
@@ -101,9 +100,9 @@ import {
   trackKicks,
   nextVoiceSlot,
 } from "../lib/motionProject.ts";
-import type { RenderResult } from "../lib/render.ts";
+import type { RenderResult } from "../lib/encode.ts";
 import { toSrt, wordByWordOn, wordTimesFresh } from "../../shared/subtitles.ts";
-import { audioDuration, type AudioFile } from "./Audio.tsx";
+import type { AudioFile } from "./Audio.tsx";
 import { Inspector, MotionTimeline, type Selection } from "./MotionTimeline.tsx";
 import { MotionPreview, useMotionPreview } from "./MotionPreview.tsx";
 import { useHeardWords } from "./useHeardWords.ts";
@@ -119,6 +118,8 @@ import { MotionSceneList } from "./MotionSceneList.tsx";
 import { MotionScriptBar } from "./MotionScriptBar.tsx";
 import { MotionToggles } from "./MotionToggles.tsx";
 import { MotionStoryboardPanel } from "./MotionStoryboardPanel.tsx";
+import { message } from "../lib/text.ts";
+import { audioDuration, loadImage } from "../lib/files.ts";
 
 export type MotionOpen = { piece: MotionPiece; media: Record<string, MediaRecord>; music: MediaFileRecord | null };
 
@@ -141,8 +142,6 @@ type Props = {
   onSaveStatus: (status: "saving" | "saved" | "error") => void;
   onSeries?: (series: SeriesInfo[]) => void;
 };
-
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 
 

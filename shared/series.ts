@@ -352,11 +352,9 @@ export const CastRefSchema = z.object({
   label: z.string().trim().max(60),
   image: LibraryFileSchema,
 });
-export type CastRef = z.infer<typeof CastRefSchema>;
 
 // A loose view of the sheet ("Perfil", "Para el títere"), as its own prompt, kept for when the tool does not hold the grid.
 export const SheetViewSchema = z.object({ title: z.string().trim().max(120), prompt: z.string().trim().max(3000) });
-export type SheetView = z.infer<typeof SheetViewSchema>;
 
 // "Videos de la app funcionando": a real screen can also carry a screen recording of the app (shared/screenVideo.ts),
 // kept in the series library like its image, with a poster frame (the still shown while it loads or when it cannot be
@@ -370,7 +368,6 @@ export const ScreenVideoSchema = z.object({
   // The name of the file the person uploaded, so the card can say which recording it is.
   name: z.string().max(120).default(""),
 });
-export type ScreenVideo = z.infer<typeof ScreenVideoSchema>;
 
 // The most members a series' cast holds (a software series can bring ~50 real screens besides its characters).
 export const CAST_MAX = 150;

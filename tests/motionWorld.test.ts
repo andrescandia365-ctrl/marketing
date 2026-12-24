@@ -183,6 +183,10 @@ function recorder() {
   return { ctx, calls };
 }
 
+// What a frame paints: laying a scene out for its place measures words on the context (save, font, restore) and paints
+// nothing, and it is done once per scene, not on every frame.
+const painted = (calls: string[]) => calls.join("\n").replace(/save\(\)\nfont=[^\n]*\nrestore\(\)\n?/g, "").split("\n");
+
 test("frames with a world are a pure function of t, in every template, format, tone and entry", () => {
   const templates: MotionScene[] = [
     { ...blankScene("hook"), id: "h", title: "El corte es a las 18", text: "Y se arma a ojo", voice: "El proveedor corta a las seis." },
@@ -200,7 +204,7 @@ test("frames with a world are a pure function of t, in every template, format, t
         const b = recorder();
         drawMotionFrame(a.ctx, w, h, t, sc, world);
         drawMotionFrame(b.ctx, w, h, t, sc, world);
-        assert.deepEqual(a.calls, b.calls, `${tone} ${w}x${h} at ${t}`);
+        assert.deepEqual(painted(a.calls), painted(b.calls), `${tone} ${w}x${h} at ${t}`);
       }
     }
 });

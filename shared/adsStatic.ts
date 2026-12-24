@@ -160,7 +160,6 @@ export function staticVariants(h: Hook, st: HookStatic): StillVariant[] {
 // ── Files ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 // The first variant is <hookId>-<format>.png; the others carry their number: <hookId>-v2-<format>.png.
 export const STATIC_FILE = /^(H\d{1,4})(?:-v(\d{1,2}))?-(9x16|4x5|1x1)\.png$/;
-export const STATIC_PICTURE = /^(H\d{1,4})-imagen\.(png|jpg|webp)$/;
 export function staticFile(hookId: string, n: number, format: StillFormat): string {
   return `${hookId}${n > 1 ? `-v${n}` : ""}-${format}.png`;
 }

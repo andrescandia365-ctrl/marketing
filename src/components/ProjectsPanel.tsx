@@ -4,6 +4,7 @@ import { api, type ProjectSummary } from "../lib/api.ts";
 import { shownTally } from "../../shared/funnel.ts";
 import { Button } from "./ui.tsx";
 import { FloorTag } from "./EmbudoPicker.tsx";
+import { message } from "../lib/text.ts";
 
 const STEP_LABEL: Record<string, string> = {
   brief: "Brief",
@@ -46,7 +47,7 @@ export function ProjectsPanel({ projects, series, current, folder, onOpen, onDel
       setNote({ ok: true, text: `Listo: quedó como un proyecto nuevo («${id}», ${files} archivos).` });
       onImported(id);
     } catch (e) {
-      setNote({ ok: false, text: e instanceof Error ? e.message : String(e) });
+      setNote({ ok: false, text: message(e) });
     } finally {
       setImporting(false);
     }

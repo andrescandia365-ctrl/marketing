@@ -164,11 +164,3 @@ export function falImageInput(model: string, prompt: string, aspect: Aspect): Re
 
 // The image-provider id the existing image picker uses for one API model: "xai:grok-imagine-image".
 export const mediaProviderId = (m: Pick<MediaModel, "provider" | "model">) => `${m.provider}:${m.model}`;
-export function splitProviderId(id: string): { provider: MediaProvider; model: string } | null {
-  const at = id.indexOf(":");
-  if (at < 0) return null;
-  const provider = id.slice(0, at);
-  if (provider !== "xai" && provider !== "fal") return null;
-  const model = id.slice(at + 1);
-  return model ? { provider, model } : null;
-}

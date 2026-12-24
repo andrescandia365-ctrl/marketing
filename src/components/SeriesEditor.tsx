@@ -30,6 +30,7 @@ import "./CastRefs.tsx";
 import { BrandSection, LookSection } from "./SeriesBrandLook.tsx";
 import { ReferenceAds } from "./ReferenceAds.tsx";
 import { ScreenBatch } from "./ScreenBatch.tsx";
+import { message } from "../lib/text.ts";
 
 // "Mascota en código" brings the code sandbox: it downloads when a saved series is opened in the editor.
 const MascotPanel = lazy(() => import("./MascotPanel.tsx").then((m) => ({ default: m.MascotPanel })));
@@ -75,7 +76,7 @@ export function SeriesEditor({ id, onSaved, onDeleted, onClose, onLogoSaved, max
         setLoop(fields.loop.join("\n"));
         setMoments((fields.moments ?? []).join("\n"));
       })
-      .catch((e) => setError(e instanceof Error ? e.message : String(e)));
+      .catch((e) => setError(message(e)));
   }, [id]);
 
   if (!fields) {
@@ -108,7 +109,7 @@ export function SeriesEditor({ id, onSaved, onDeleted, onClose, onLogoSaved, max
         onSaved(series, newId);
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(message(e));
     } finally {
       setBusy(null);
     }
@@ -180,7 +181,7 @@ export function SeriesEditor({ id, onSaved, onDeleted, onClose, onLogoSaved, max
       const { series } = await api.deleteSeries(id);
       onDeleted(series);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(message(e));
     } finally {
       setBusy(null);
     }

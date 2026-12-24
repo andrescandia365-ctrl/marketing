@@ -4,8 +4,9 @@ import { useState } from "react";
 import type { Sheet, SheetTemplate } from "../../shared/schema.ts";
 import { castRef, seriesId as slug, type CastMember } from "../../shared/series.ts";
 import { api } from "../lib/api.ts";
-import { CopyButton } from "./ScriptView.tsx";
+import { CopyButton } from "./CopyButton.tsx";
 import { Button, Field, Notice, Segmented, Spinner, inputClass } from "./ui.tsx";
+import { message } from "../lib/text.ts";
 
 const PERSON_FIELDS = ["nombre", "pelo", "piel y cara", "contextura", "ropa", "accesorios", "actitud", "papel en la serie"];
 const PLACE_FIELDS = ["nombre", "qué es", "detalles fijos", "luz"];
@@ -51,7 +52,7 @@ export function SheetBuilder({ seriesId, place, cast, member, onAdd, onClose }: 
     try {
       setSheet(await api.sheet(seriesId, template, details, age));
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(message(e));
     } finally {
       setBusy(false);
     }

@@ -5,6 +5,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { costText } from "../../shared/mediaModels.ts";
 import { webCost, webModelId, webModelText, type WebModel } from "../../shared/webModels.ts";
 import { api, type WebSpend } from "../lib/api.ts";
+import { when } from "../lib/text.ts";
 
 const PICK_KEY = "lo-genere-afuera-modelo";
 
@@ -45,8 +46,6 @@ function readPick(): string {
     return "";
   }
 }
-
-const when = (at: string) => new Date(at).toLocaleString("es-AR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 type Props = {
   models: WebModel[] | undefined;

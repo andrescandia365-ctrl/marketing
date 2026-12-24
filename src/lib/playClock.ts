@@ -135,3 +135,17 @@ export function mediaClock(): (el: HTMLMediaElement | null | undefined) => numbe
     return out;
   };
 }
+
+// Whether a preview has to paint again. While something moves, always. Stopped, only when what it shows changed, or
+// after a quarter of a second for what arrives on its own (a font, a picture): painting the same frame 60 times a
+// second kept the computer busy for nothing.
+export function repaintGate(every = 250): (now: number, moving: boolean, shown: readonly unknown[]) => boolean {
+  let last: readonly unknown[] = [];
+  let at = -Infinity;
+  return (now, moving, shown) => {
+    if (!moving && now - at < every && shown.length === last.length && shown.every((x, i) => Object.is(x, last[i]))) return false;
+    last = shown;
+    at = now;
+    return true;
+  };
+}

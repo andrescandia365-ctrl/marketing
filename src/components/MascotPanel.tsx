@@ -12,6 +12,9 @@ import type { Brand, SeriesFields } from "../../shared/series.ts";
 import { api } from "../lib/api.ts";
 import { testMascot, type MascotShot } from "../lib/codeSandbox.ts";
 import { Button, Spinner, inputClass } from "./ui.tsx";
+import { message } from "../lib/text.ts";
+import { download } from "../lib/files.ts";
+import { OpusPrompt, usePromptCopy } from "./CopyButton.tsx";
 
 type Props = {
   seriesId: string;
@@ -74,10 +77,10 @@ export function MascotPanel({ seriesId, fields, aiReady, onChanged }: Props) {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [note, setNote] = useState("");
-  const [shown, setShown] = useState<string | null>(null);
   const [tested, setTested] = useState<Tested | null>(null);
   const [busy, setBusy] = useState<"" | "test" | "save" | "ai" | "delete">("");
-  const [status, setStatus] = useState("");
+  const copier = usePromptCopy();
+  const { status, setStatus } = copier;
   const brand: Brand = fields.brand;
   const alive = useRef(true);
   useEffect(
@@ -106,7 +109,7 @@ export function MascotPanel({ seriesId, fields, aiReady, onChanged }: Props) {
       .catch((e: unknown) => {
         if (!live) return;
         setLoaded(true);
-        setStatus(e instanceof Error ? e.message : String(e));
+        setStatus(message(e));
       });
     return () => {
       live = false;
@@ -123,18 +126,6 @@ export function MascotPanel({ seriesId, fields, aiReady, onChanged }: Props) {
       note,
       problems: tested && tested.sig === mascotSig(draft) ? tested.problems.map((p) => p.message) : undefined,
     });
-
-  async function copy() {
-    const text = prompt();
-    try {
-      await navigator.clipboard.writeText(text);
-      setShown(null);
-      setStatus("Prompt copiado. Pegalo en claude.ai (Opus) y traé acá su respuesta entera (nombre, descripción y código).");
-    } catch {
-      setShown(text);
-      setStatus("No pude copiar solo: seleccioná el texto de abajo y copialo.");
-    }
-  }
 
   // Tests the code at every sample pose and keeps the contact sheet.
   async function run(source: string, meta: { name: string; description: string }) {
@@ -182,7 +173,7 @@ export function MascotPanel({ seriesId, fields, aiReady, onChanged }: Props) {
       setBusy("");
       await run(reply.code, { name: reply.name, description: reply.description });
     } catch (e) {
-      setStatus(e instanceof Error ? e.message : String(e));
+      setStatus(message(e));
     } finally {
       setBusy("");
     }
@@ -200,7 +191,7 @@ export function MascotPanel({ seriesId, fields, aiReady, onChanged }: Props) {
       onChanged(series, mascot);
       setStatus("Guardada en la serie. Las escenas de código y los explicativos de la serie ya la usan.");
     } catch (e) {
-      setStatus(e instanceof Error ? e.message : String(e));
+      setStatus(message(e));
     } finally {
       setBusy("");
     }
@@ -215,7 +206,7 @@ export function MascotPanel({ seriesId, fields, aiReady, onChanged }: Props) {
       onChanged(series, null);
       setStatus("La serie ya no tiene mascota en código.");
     } catch (e) {
-      setStatus(e instanceof Error ? e.message : String(e));
+      setStatus(message(e));
     } finally {
       setBusy("");
     }
@@ -225,12 +216,7 @@ export function MascotPanel({ seriesId, fields, aiReady, onChanged }: Props) {
     if (!tested) return;
     const blob = await sheetPng(tested.shots, brand.bg);
     if (!blob) return;
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `hoja-mascota-${seriesId}.png`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    download(blob, `hoja-mascota-${seriesId}.png`);
   }
 
   if (!loaded) return <Spinner />;
@@ -249,28 +235,15 @@ export function MascotPanel({ seriesId, fields, aiReady, onChanged }: Props) {
         </p>
       )}
       <input className={`${inputClass} py-1 text-xs`} value={note} placeholder="Qué querés que sea (opcional): «un frasco de yerba con anteojos», «más chiquita»" aria-label="Qué querés que sea" onChange={(e) => setNote(e.target.value)} />
-      <div className="flex flex-wrap gap-2">
-        <Button variant="secondary" className="px-2 py-1 text-xs" onClick={copy}>
-          Copiar el prompt para Opus
-        </Button>
-        <Button variant="ghost" className="px-2 py-1 text-xs" onClick={() => setShown((s) => (s === null ? prompt() : null))}>
-          {shown === null ? "Ver el prompt" : "Ocultar el prompt"}
-        </Button>
-        {aiReady && (
-          <Button variant="secondary" className="px-2 py-1 text-xs" disabled={busy !== ""} onClick={ask}>
-            {busy === "ai" ? <Spinner /> : null} Que la IA diseñe la mascota
-          </Button>
-        )}
-      </div>
-      {shown !== null && <textarea className={`${inputClass} font-mono text-[11px]`} rows={8} readOnly value={shown} aria-label="Prompt para Opus" onFocus={(e) => e.target.select()} />}
-      <textarea
-        className={`${inputClass} font-mono text-[11px]`}
-        rows={8}
-        value={draft}
-        spellCheck={false}
+      <OpusPrompt
+        copier={copier}
+        prompt={prompt}
+        next="Prompt copiado. Pegalo en claude.ai (Opus) y traé acá su respuesta entera (nombre, descripción y código)."
+        ask={aiReady ? { label: "Que la IA diseñe la mascota", working: busy === "ai", disabled: busy !== "", run: () => void ask() } : null}
+        draft={draft}
+        onDraft={setDraft}
         placeholder="Pegá acá la respuesta de Opus (la app saca el nombre, la descripción y el bloque de código)"
-        aria-label="Pegá acá el código de la mascota"
-        onChange={(e) => setDraft(e.target.value)}
+        label="Pegá acá el código de la mascota"
       />
       <div className="grid gap-2 sm:grid-cols-2">
         <input className={`${inputClass} py-1 text-xs`} value={name} maxLength={60} placeholder="Nombre de la mascota" aria-label="Nombre de la mascota" onChange={(e) => setName(e.target.value)} />

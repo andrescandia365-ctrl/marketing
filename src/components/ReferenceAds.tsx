@@ -6,6 +6,7 @@ import { IMAGE_STYLE_LABEL, MAX_REFERENCES, REFERENCE_ANGLE_LABEL, type Referenc
 import { api } from "../lib/api.ts";
 import { pictureForReview } from "../lib/files.ts";
 import { Button, Notice, Spinner, inputClass } from "./ui.tsx";
+import { message } from "../lib/text.ts";
 
 function Row({ label, value }: { label: string; value: string }) {
   if (!value) return null;
@@ -128,7 +129,7 @@ export function ReferenceAds({
       setFile(null);
       setNote("");
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(message(e));
     } finally {
       setBusy(false);
     }

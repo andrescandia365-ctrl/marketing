@@ -14,6 +14,7 @@ import { beatGrid, drawMotionFrame, scriptDuration, type MotionAsset, type Motio
 import { buildSound, type HitKind, type SoundPlan } from "./motionAudio.ts";
 import { drawReady, withOwnVideos } from "./screenVideo.ts";
 import { isMetaphorAsset } from "../../shared/metaphor.ts";
+import { loadImage } from "./files.ts";
 
 export const VOICE_BASE = 100;
 
@@ -30,15 +31,6 @@ export const SHEET_BASE = 300;
 export const POSTER_BASE = 302;
 export const MOTION_SEED = 20261003;
 export const AI_NOTICE = "Algunas imágenes están hechas con IA";
-
-export function loadImage(src: string): Promise<HTMLImageElement | null> {
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => resolve(null);
-    img.src = src;
-  });
-}
 
 export const asAsset = (img: HTMLImageElement, name: string): MotionAsset => ({ image: img, width: img.naturalWidth, height: img.naturalHeight, name });
 

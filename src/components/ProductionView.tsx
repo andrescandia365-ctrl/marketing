@@ -12,20 +12,22 @@ import { propagateSetupIdentity, undoSetupIdentity, type SetupIdentityEdit } fro
 import { VoicesPanel } from "./Audio.tsx";
 import { NarrationImport } from "./NarrationImport.tsx";
 import { ProductPanel } from "./ProductPanel.tsx";
-import { CopyButton, DirectionLog, ScriptView, StoryNotes, Timeline, type LibraryEntry } from "./ScriptView.tsx";
+import { CopyButton } from "./CopyButton.tsx";
+import { ScriptView, Timeline, type LibraryEntry } from "./ScriptView.tsx";
+import { DirectionLog, StoryNotes } from "./StoryNotes.tsx";
 import { SetupsPanel, type SetupIdentityResult } from "./SetupsPanel.tsx";
 import { Button, Lazy, Notice, PieceTitle, Spinner } from "./ui.tsx";
 import { api, askPrompt, asks } from "../lib/api.ts";
-import { download, pieceToMarkdown, slug, type LogEntry } from "../lib/markdown.ts";
+import { pieceToMarkdown, slug, type LogEntry } from "../lib/markdown.ts";
 import type { ShotMedia } from "../lib/render.ts";
 import type { ProjectFiles } from "../useProject.ts";
 import { storyFonts } from "../../shared/brandFonts.ts";
 import { lengthsOf, lengthsText } from "../../shared/toolLengths.ts";
 import { ConsistencyGuide } from "./ConsistencyGuide.tsx";
+import { message } from "../lib/text.ts";
+import { download } from "../lib/files.ts";
 
 const VideoPanel = lazy(() => import("./VideoPanel.tsx").then((m) => ({ default: m.VideoPanel })));
-
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 type Props = {
   pieceBrief: Brief;

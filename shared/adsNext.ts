@@ -375,17 +375,6 @@ export function planApply(
   return { status, voices };
 }
 
-// The statuses Deshacer writes back. A voice `restore` of null means the piece had no explicit pick.
-export function undoChanges(applied: { status: StatusChange[]; voices: VoiceChange[] }): {
-  status: StatusChange[];
-  voices: { pieceId: string; restore: VoiceSelectionLike | null }[];
-} {
-  return {
-    status: applied.status.map((s) => ({ id: s.id, from: s.to, to: s.from })),
-    voices: applied.voices.map((v) => ({ pieceId: v.pieceId, restore: v.before })),
-  };
-}
-
 // The winner's own words, angle, level and the numbers in the imported rows. `count` is how many new hooks to ask
 // for. The route looks the hook up; this only formats facts it was given.
 export function variantFacts(

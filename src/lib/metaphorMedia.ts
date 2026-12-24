@@ -6,8 +6,8 @@
 import { METAPHOR_BASE, metaphorAsset, metaphorSlot } from "../../shared/metaphor.ts";
 import { projectFileUrl, type MediaRecord } from "./api.ts";
 import type { MotionAsset } from "./motion.ts";
-import { loadImage } from "./motionProject.ts";
 import { probeVideoUrl } from "./videoProbe.ts";
+import { loadImage } from "./files.ts";
 
 export type MetaphorClip = { url: string; seconds: number; width: number; height: number; poster: HTMLImageElement | null };
 

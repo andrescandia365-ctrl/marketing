@@ -6,11 +6,10 @@ import type { Brand } from "../../shared/series.ts";
 import { api } from "../lib/api.ts";
 import { drawSyncFrame } from "../../shared/syncDraw.ts";
 import { Button, Field, Notice } from "./ui.tsx";
+import { message } from "../lib/text.ts";
 
 type Loaded = { sync: SyncDoc; qa: string };
 type Report = { score: number; passed: boolean; worst: { t: number; problem: string; fix: string }[] };
-
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 async function fileToWav(file: Blob): Promise<Blob> {
   const ctx = new AudioContext();

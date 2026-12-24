@@ -21,6 +21,7 @@ import { BrandFromWeb } from "./BrandFromWeb.tsx";
 import type { WebCastPick } from "../../shared/webCast.ts";
 import { libraryFileUrl } from "../lib/api.ts";
 import { Button, Field, Spinner, inputClass } from "./ui.tsx";
+import { message } from "../lib/text.ts";
 
 // The font list of a select: the brand's own files first, then Google Fonts.
 function FontOptions({ choices }: { choices: { family: string; uploaded: boolean }[] }) {
@@ -110,7 +111,7 @@ export function BrandSection({
                 try {
                   await onLogo(file);
                 } catch (err) {
-                  setError(err instanceof Error ? err.message : String(err));
+                  setError(message(err));
                 } finally {
                   setBusy(false);
                 }

@@ -50,10 +50,6 @@ const fold = (s: string) =>
     .replace(/\p{M}/gu, "")
     .toLowerCase();
 
-export function isPlacement(value: string): value is HookPlacement {
-  return (PLACEMENTS as readonly string[]).includes(value);
-}
-
 export function isElementSetId(value: string): value is ElementSetId {
   return (ELEMENT_SET_IDS as readonly string[]).includes(value);
 }
@@ -197,18 +193,6 @@ export function hookElementsPrompt(o: { pain: string; existing?: readonly HookEl
   ]
     .filter(Boolean)
     .join("\n\n");
-}
-
-export function parseHookElementsReply(text: string): HookElement[] {
-  const start = text.indexOf("{");
-  const end = text.lastIndexOf("}");
-  if (start < 0 || end <= start) return [];
-  try {
-    const parsed = JSON.parse(text.slice(start, end + 1)) as { elements?: unknown };
-    return normalizeHookElements(parsed.elements);
-  } catch {
-    return [];
-  }
 }
 
 export function placementPhrase(placement: HookPlacement): string {
@@ -503,15 +487,6 @@ export function elementAxis(ids: readonly string[] | undefined): (ElementSetId |
   const sets = [...new Set((ids ?? []).filter(isElementSetId))];
   if (sets.length <= 1) return [undefined];
   return sets;
-}
-
-export function elementoCell(setId: string | undefined, labels: readonly string[]): string {
-  if (setId && isElementSetId(setId)) return setId;
-  const named = labels.map((l) => l.trim()).filter(Boolean);
-  if (named.length <= 1 && !setId) return named[0] ? "" : "";
-  // A single set has no "e" suffix. The column stays empty unless the ad names a set or the hook has elements
-  // the person should see. Old hooks have no labels, so the cell is empty.
-  return named.join(" · ");
 }
 
 // The column shows the set when the ad id carries one, else the labels when the hook has elements, else empty.

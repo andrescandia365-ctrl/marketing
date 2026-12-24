@@ -3,14 +3,17 @@ import { actionWords, runnerLandings, type Problem } from "../../shared/checks.t
 import { sketchPrompt } from "../../shared/prompt.ts";
 import type { Board, Brief, Story } from "../../shared/schema.ts";
 import { formatTime, timeShots, totalSeconds, type TimedShot } from "../../shared/template.ts";
-import { drawShot, loadImage, loadStoryFonts, type DrawStyle, type Speaker } from "../lib/render.ts";
+import { drawShot, loadStoryFonts, type DrawStyle, type Speaker } from "../lib/render.ts";
 import { sketchSetups, type SketchSetup } from "../lib/sketch.ts";
-import { copyText } from "../lib/files.ts";
+import { repaintGate } from "../lib/playClock.ts";
 import { ChecksPanel } from "./Checks.tsx";
 import { ClaudeHandoff, type Handoff } from "./ClaudeHandoff.tsx";
 import { Button, PieceTitle, ROLE_TEXT, Segmented, Spinner, inputClass } from "./ui.tsx";
 import { HookElementsPanel } from "./HookElementsPanel.tsx";
 import { commitHookElements, elementSetup, undoElementEdits, type ElementPromptEdit, type HookElement } from "../../shared/hookElements.ts";
+import { message } from "../lib/text.ts";
+import { useCopied } from "./CopyButton.tsx";
+import { loadImage } from "../lib/files.ts";
 
 type Props = {
   story: Story;
@@ -55,22 +58,13 @@ type Look = {
 
 // "Boceto con IA" for one shot: copy the sketch prompt for Grok (or any image tool), then upload what it made.
 function SketchTools({ prompt, uploaded, onFile, onRemove }: { prompt: string; uploaded: boolean; onFile: (file: File) => Promise<void>; onRemove: () => void }) {
-  const [copied, setCopied] = useState(false);
+  const [copied, copy] = useCopied();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-      <button
-        type="button"
-        className="font-semibold text-muted hover:text-ink"
-        title={prompt}
-        onClick={async () => {
-          await copyText(prompt);
-          setCopied(true);
-          setTimeout(() => setCopied(false), 1500);
-        }}
-      >
-        {copied ? "Copiado" : "Prompt de boceto"}
+      <button type="button" className="font-semibold text-muted hover:text-ink" title={prompt} onClick={() => void copy(prompt)}>
+        {copied === "yes" ? "Copiado" : copied === "error" ? "No se pudo copiar" : "Prompt de boceto"}
       </button>
       <label className="cursor-pointer font-semibold text-muted hover:text-ink">
         {busy ? <Spinner /> : uploaded ? "Cambiar boceto" : "Subir boceto"}
@@ -88,7 +82,7 @@ function SketchTools({ prompt, uploaded, onFile, onRemove }: { prompt: string; u
             try {
               await onFile(file);
             } catch (err) {
-              setError(err instanceof Error ? err.message : String(err));
+              setError(message(err));
             } finally {
               setBusy(false);
             }
@@ -184,11 +178,12 @@ function Playback({
 
   useEffect(() => {
     let frame = 0;
-    const tick = () => {
+    const paint = repaintGate();
+    const tick = (at: number) => {
       const now = playing ? Math.min(total, clock.current.base + (performance.now() - clock.current.at) / 1000) : tRef.current;
       const shot = shots.find((s) => now >= s.start && now < s.end) ?? shots[shots.length - 1];
       const ctx = ref.current?.getContext("2d");
-      if (ctx && shot)
+      if (ctx && shot && paint(at, playing, [now]))
         drawShot(ctx, shot, images[shot.index] ?? null, speakers, now, { disclosure: "", fullFrame: false, headlines: true, style: look.style, sketch: sketches[shot.index] ?? null });
       // A continuous take reads each beat's line when the beat starts; a one-line shot, its line.
       const beatIndex = shot ? shot.timeline.findIndex((b) => now - shot.start >= b.from && now - shot.start < b.to) : -1;

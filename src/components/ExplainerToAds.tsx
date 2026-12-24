@@ -17,6 +17,7 @@ import {
 } from "../../shared/adsFromExplainer.ts";
 import { ads as adsApi, projectFileUrl } from "../lib/api.ts";
 import { Button, Notice, Segmented, Spinner, inputClass } from "./ui.tsx";
+import { message } from "../lib/text.ts";
 
 type Props = {
   series: string;
@@ -31,7 +32,6 @@ type Props = {
   preferId?: string | null;
 };
 
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const s1 = (n: number) => `${(Math.round(n * 10) / 10).toString().replace(".", ",")} s`;
 const videoLabel = (v: ExplainerVideo) =>
   `${v.final ? "Render final" : "Generado en el navegador"} ${v.format === "vertical" ? "9:16" : "16:9"}${v.file.endsWith(".webm") ? " (.webm)" : ""}`;

@@ -15,7 +15,8 @@ import type { MotionOpen } from "./components/MotionStudio.tsx";
 import type { AdSeed } from "../shared/adsFromExplainer.ts";
 import type { StillOpen } from "./components/StillStudio.tsx";
 import { ProjectsPanel } from "./components/ProjectsPanel.tsx";
-import { DirectionLog, StoryNotes, type LibraryEntry } from "./components/ScriptView.tsx";
+import type { LibraryEntry } from "./components/ScriptView.tsx";
+import { DirectionLog, StoryNotes } from "./components/StoryNotes.tsx";
 import { StoryView } from "./components/StoryView.tsx";
 import { WritersRoom } from "./components/WritersRoom.tsx";
 import { HookVariants } from "./components/HookVariants.tsx";
@@ -32,11 +33,12 @@ import { useProject } from "./useProject.ts";
 import { toolsRefCap } from "../shared/castRefs.ts";
 import { ads as adsApi, api, askPrompt, asks, libraryFileUrl, type ProjectSummary } from "./lib/api.ts";
 import { ClaudeHandoff } from "./components/ClaudeHandoff.tsx";
-import { pictureForReview, readImageFile } from "./lib/files.ts";
-import { download, pieceToMarkdown, slug, storyToMarkdown, type LogEntry } from "./lib/markdown.ts";
+import { download, pictureForReview, readImageFile } from "./lib/files.ts";
+import { pieceToMarkdown, slug, storyToMarkdown, type LogEntry } from "./lib/markdown.ts";
 import { storyFonts } from "../shared/brandFonts.ts";
 import { registerBrandFonts } from "./lib/fonts.ts";
 import { commitHookElements, previousFrom, type HookElement } from "../shared/hookElements.ts";
+import { message } from "./lib/text.ts";
 
 // The studios, the storyboard and the panels behind a button load the first time they are opened (the video panel too,
 // from ProductionView), so the brief (the first screen) does not wait for the video, audio and 3D code.
@@ -94,8 +96,6 @@ function loadBrief(): Brief {
   }
   return EMPTY_BRIEF;
 }
-
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 // The direction log notes a reply that came from claude.ai by copy and paste.
 const fromClaude = (result: { pasted?: boolean }) => (result.pasted ? " · respuesta pegada de claude.ai" : "");

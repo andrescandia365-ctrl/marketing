@@ -37,7 +37,7 @@ import { stepDownColour, type Brand, type BrandMotion } from "../../shared/serie
 import { cueAt, litWord, type SubtitleCue } from "../../shared/subtitles.ts";
 import { sceneClip, videoAssetOf } from "../../shared/screenVideo.ts";
 import { metaphorLayout, metaphorSettle, placeholderLines, type SceneMetaphor } from "../../shared/metaphor.ts";
-import { WORLD_DEPTH, busyClear, worldOf, worldPalette, worldShapes, worldStepDown, type WorldPlace } from "../../shared/world.ts";
+import { WORLD_DEPTH, busyClear, worldOf, worldPalette, worldShapes, worldStepDown, type WorldPalette, type WorldPlace, type WorldShape } from "../../shared/world.ts";
 
 // screen: a real screenshot of the app (shown inside a phone or laptop). video: the screen's recording ("Videos de la
 // app funcionando"), its address, length and size; a scene with a clip plays it (assetOf). note: a short line drawn
@@ -232,7 +232,7 @@ function focus(f: Frame, s: TimedScene, key: string, lt: number): { text: string
   const share = focusShare(s, key, lt);
   // Over an illustrated world the step also keeps its contrast on the world's tones (worldStepDown).
   if (share > 0 && worldOf(s, f.pieceWorld)) {
-    const palette = worldPalette(f.world.brand);
+    const palette = paletteOf(f.world.brand);
     return { text: worldStepDown(text, f.world.brand, palette, share), accent: worldStepDown(accent, f.world.brand, palette, share) };
   }
   return { text: stepDownColour(text, bg, share), accent: stepDownColour(accent, bg, share) };
@@ -494,6 +494,27 @@ function backdrop(f: Frame) {
   ctx.restore();
 }
 
+// ── What stays the same between frames ───────────────────────────────────────────
+// Kept, not remembered: each entry is a pure function of what it is filed under, so a frame comes out the same drawn
+// first, last or alone (tests/motionCache.test.ts). Scenes, brands and pictures are never changed in place: an edit
+// makes new ones, and the old entries go with them.
+
+// The script's scenes as they play (timeScenes), worked out once per list of scenes.
+const timed = new WeakMap<MotionScene[], TimedScene[]>();
+export function timedScenes(scenes: MotionScene[]): TimedScene[] {
+  let t = timed.get(scenes);
+  if (!t) timed.set(scenes, (t = timeScenes(scenes)));
+  return t;
+}
+
+// The tones of the brand's illustrated world.
+const palettes = new WeakMap<Brand, WorldPalette>();
+function paletteOf(brand: Brand): WorldPalette {
+  let p = palettes.get(brand);
+  if (!p) palettes.set(brand, (p = worldPalette(brand)));
+  return p;
+}
+
 // ── Un mundo ilustrado ──────────────────────────────────────────────────────────
 // A 2D context that paints nothing: it keeps its own state (font, alignment, the save/restore stack) and measures
 // text on the real context with that font. A measuring pass of a scene draws on it.
@@ -558,16 +579,47 @@ function fixedBoxes(f: Frame, s: TimedScene): Box[] {
   return out;
 }
 
+// How wide a few letters are in each face the words use: it changes when a font finishes loading, and with it where the
+// words sit.
+function faceWidths(f: Frame): string {
+  const { ctx } = f;
+  ctx.save();
+  const widths = [display(f, 100), ui(f, 100), ui(f, 100, 600), ui(f, 100, 700)].map((font) => {
+    ctx.font = font;
+    return ctx.measureText("Hogar, 24 kiosco").width;
+  });
+  ctx.restore();
+  return widths.join();
+}
+
+// The shapes of a scene's place that stay once the busy ones behind its words are out. They do not change while the
+// scene plays, and finding them lays the whole scene out twice, so they are kept per scene, world and frame size.
+type PlaceShapes = { key: string; world: Pick<MotionWorld, "brand" | "assets" | "logo" | "puppets">; shapes: WorldShape[] };
+const placeShapes = new WeakMap<TimedScene, PlaceShapes[]>();
+const PLACE_SIZES = 4;
+function shapesOf(f: Frame, s: TimedScene, place: WorldPlace): WorldShape[] {
+  const { w, h, unit, world } = f;
+  const key = [place, w, h, world.seed, world.disclosure, f.tone, faceWidths(f)].join("|");
+  const kept = placeShapes.get(s) ?? [];
+  const had = kept.find((k) => k.key === key && k.world.brand === world.brand && k.world.assets === world.assets && k.world.logo === world.logo && k.world.puppets === world.puppets);
+  if (had) return had.shapes;
+  const cams = [0, 0.25, 0.5, 0.75, 1].map((u) => cameraAt(s.camera, u));
+  const shapes = busyClear(worldShapes(place, w, h, world.seed), wordBoxes(f, s), cams, w, h, unit * 0.03, fixedBoxes(f, s));
+  const { brand, assets, logo, puppets } = world;
+  // The preview, the thumbnail and a contact sheet draw the same scene at their own sizes.
+  placeShapes.set(s, [{ key, world: { brand, assets, logo, puppets }, shapes }, ...kept].slice(0, PLACE_SIZES));
+  return shapes;
+}
+
 // The scene's place, behind everything it draws: the wall (the brand's background), then three layers of flat shapes
 // in the brand's tints (worldPalette keeps the text and accent contrast on every tone), each taking its share of the
 // scene camera's move (WORLD_DEPTH: parallax). Busy shapes never sit behind the scene's words (busyClear, checked over
 // the camera's whole move, so nothing appears or goes mid-scene). No gradient, no glow, no particles, nothing moves
 // but the camera.
 function drawWorld(f: Frame, s: TimedScene, lt: number, place: WorldPlace) {
-  const { ctx, w, h, unit, world } = f;
-  const tones = worldPalette(world.brand);
-  const cams = [0, 0.25, 0.5, 0.75, 1].map((u) => cameraAt(s.camera, u));
-  const shapes = busyClear(worldShapes(place, w, h, world.seed), wordBoxes(f, s), cams, w, h, unit * 0.03, fixedBoxes(f, s));
+  const { ctx, w, h, world } = f;
+  const tones = paletteOf(world.brand);
+  const shapes = shapesOf(f, s, place);
   const cam = cameraAt(s.camera, lt / Math.max(0.2, s.seconds));
   ctx.save();
   // The place stays inside the scene's own frame, so in a push or a carry it slides with its scene and never covers
@@ -762,7 +814,7 @@ export function disclosureBox(ctx: CanvasRenderingContext2D, w: number, h: numbe
 
 // The subtitle's box at piece time t (the voice of the scene on screen), for the overlap check. Empty when silent.
 export function subtitleBox(ctx: CanvasRenderingContext2D, w: number, h: number, t: number, script: MotionScript, world: MotionWorld): Box | null {
-  const scenes = timeScenes(script.scenes);
+  const scenes = timedScenes(script.scenes);
   if (!scenes.length) return null;
   const voice = subtitleText(world, scenes[sceneAt(scenes, t)], t);
   if (!voice.trim()) return null;
@@ -2053,7 +2105,7 @@ export function drawMotionFrame(
   world: MotionWorld,
   probe?: Probe,
 ) {
-  const scenes = timeScenes(script.scenes);
+  const scenes = timedScenes(script.scenes);
   const f: Frame = {
     ctx,
     w,

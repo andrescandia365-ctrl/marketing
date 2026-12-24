@@ -189,15 +189,6 @@ export function projectForPiece<T extends { id: string; series?: string }>(proje
   return hits.at(-1) ?? null;
 }
 
-// Spoken words in groups of `size`. Kept for callers that still want a fixed handful. A long meat no longer uses it:
-// that path splits on a sentence, then a clause, and sizes the scenes to the meat.
-export function wordChunks(text: string, size = 8): string[] {
-  const words = text.trim().split(/\s+/).filter(Boolean);
-  const out: string[] = [];
-  for (let i = 0; i < words.length; i += size) out.push(words.slice(i, i + size).join(" "));
-  return out;
-}
-
 // A long meat's scenes stay at 2 or 2.5 s. Beat snapping can add about 1.2 s, and 2.5 + 1.2 stays under the 4 s
 // quiet-gap check. Longer scenes would fail that check by construction.
 export const MEAT_SCENE_MAX = 2.5;

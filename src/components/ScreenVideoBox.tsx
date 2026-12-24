@@ -7,6 +7,7 @@ import { SCREEN_VIDEO_ACCEPT, SCREEN_VIDEO_MAX_BYTES } from "../../shared/screen
 import type { CastMember } from "../../shared/series.ts";
 import { api, libraryFileUrl } from "../lib/api.ts";
 import { probeScreenVideo } from "../lib/videoProbe.ts";
+import { message } from "../lib/text.ts";
 
 export const secondsText = (s: number) => `${(Math.round(s * 10) / 10).toLocaleString("es-AR")} s`;
 
@@ -37,7 +38,7 @@ export function ScreenVideoBox({
       if (probed.poster) saved = await api.uploadScreenVideoPoster(seriesId, member.id, probed.poster);
       onSaved(saved.member, saved.series);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(message(e));
     } finally {
       setBusy("");
     }
@@ -50,7 +51,7 @@ export function ScreenVideoBox({
       const saved = await api.removeScreenVideo(seriesId, member.id);
       onSaved(saved.member, saved.series);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(message(e));
     } finally {
       setBusy("");
     }

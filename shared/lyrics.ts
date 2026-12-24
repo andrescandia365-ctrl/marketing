@@ -490,12 +490,6 @@ export function alignLyrics(
   });
 }
 
-// The line on screen at a time, or -1.
-export function lineAt(lines: LyricLine[], t: number): number {
-  for (let i = lines.length - 1; i >= 0; i--) if (t >= lines[i].start) return t < lines[i].end ? i : -1;
-  return -1;
-}
-
 export function markKeywords(lines: LyricLine[], keywords: { line: number; words: string[] }[]): LyricLine[] {
   return lines.map((l, i) => {
     const keys = keywords.find((k) => k.line === i)?.words ?? [];

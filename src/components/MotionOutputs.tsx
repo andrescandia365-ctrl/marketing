@@ -4,12 +4,13 @@ import type { ReactNode } from "react";
 import type { MotionPiece, MotionScene, MotionScript } from "../../shared/motion.ts";
 import type { QualityState } from "../../shared/motionQuality.ts";
 import { projectFileUrl, type FinalJob } from "../lib/api.ts";
-import { download, slug } from "../lib/markdown.ts";
+import { slug } from "../lib/markdown.ts";
 import type { SheetFormat } from "../lib/motionQuality.ts";
-import type { RenderResult } from "../lib/render.ts";
+import type { RenderResult } from "../lib/encode.ts";
 import { type SubtitleCue, toSrt } from "../../shared/subtitles.ts";
 import { QualityPanel } from "./QualityPanel.tsx";
 import { Button, Spinner } from "./ui.tsx";
+import { download } from "../lib/files.ts";
 
 type Props = {
   piece: MotionPiece;

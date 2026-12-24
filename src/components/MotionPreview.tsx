@@ -4,8 +4,10 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { sceneElements, timeScenes, tweakScene, type MotionScene, type MotionScript } from "../../shared/motion.ts";
 import { drawMotionFrame, drawPhoneGuides, sceneAt, scriptDuration, type Box, type MotionWorld } from "../lib/motion.ts";
-import { MixPlayer } from "../lib/playClock.ts";
+import { MixPlayer, repaintGate } from "../lib/playClock.ts";
 import { VideoDeck } from "../lib/screenVideo.ts";
+import { MASCOT_ASSET } from "../../shared/mascot.ts";
+import { recordingsUsed } from "../../shared/screenVideo.ts";
 import type { Selection } from "./MotionTimeline.tsx";
 import { Button, Spinner } from "./ui.tsx";
 
@@ -109,13 +111,17 @@ export function useMotionPreview(o: PreviewOptions) {
   selectedRef.current = selected;
   useEffect(() => {
     let frame = 0;
-    const tick = () => {
+    const paint = repaintGate();
+    // A recording, a code scene or the code mascot hands its frame over a moment after it is asked for: a piece with
+    // one is painted all the time, stopped too.
+    const arrives = Boolean(snapped && (recordingsUsed(snapped.scenes).size || snapped.scenes.some((s) => s.template === "code" || s.asset === MASCOT_ASSET)));
+    const tick = (now: number) => {
       const canvas = canvasRef.current;
       const ctx = canvas?.getContext("2d");
       const mix = playerRef.current;
       if (mix?.playing) timeRef.current = mix.time();
       const t = timeRef.current;
-      if (canvas && ctx && snapped) {
+      if (canvas && ctx && snapped && paint(now, arrives || Boolean(mix?.playing), [t, selectedRef.current, guidesRef.current, canvas.width])) {
         const found = new Map<string, Box>();
         // A screen's recording follows the mix's clock while it plays, and is sought to frame t when stopped.
         if (world.videos instanceof VideoDeck) world.videos.follow(snapped, t, Boolean(mix?.playing));

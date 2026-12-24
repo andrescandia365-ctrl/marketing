@@ -10,7 +10,6 @@ import {
   BrandSuggestionSchema,
   HookVariantsWireSchema,
   normalizeHookVariants,
-  type HookVariant,
   ImageReviewSchema,
   MenuSchema,
   ProductShotSchema,
@@ -446,8 +445,6 @@ Propose six topic ideas for this piece, each built on a different concrete pain 
     }),
   );
 }
-export const proposeMenu = (brief: Brief): Promise<Menu> => runTask(menuTask(brief));
-
 // Step 2: the story, written as a Good-vs-Bad script with topics, bridges and callbacks.
 export function storyTask(brief: Brief, topics: TopicIdea[], room = "", askNote = "") {
   const len = LENGTHS[brief.length];
@@ -472,9 +469,6 @@ ${STORY_CHECKS}`,
       normalizeStory,
   );
 }
-export const writeStory = (brief: Brief, topics: TopicIdea[], room = "", askNote = ""): Promise<Story> =>
-  runTask(storyTask(brief, topics, room, askNote));
-
 export function reviseStoryTask(brief: Brief, story: Story, note: string, room = "") {
   return task(
       brief,
@@ -496,9 +490,6 @@ ${STORY_CHECKS}`,
       normalizeStory,
   );
 }
-export const reviseStory = (brief: Brief, story: Story, note: string, room = ""): Promise<Story> =>
-  runTask(reviseStoryTask(brief, story, note, room));
-
 // PLAYBOOK §3: five hook variants per script, each naming the move it uses. Same problem and story, five ways in.
 export function hookVariantsTask(brief: Brief, story: Story) {
   return task(
@@ -515,8 +506,6 @@ Write five hook variants for this piece: the same problem and story, five differ
       isFloor(brief.funnel) ? (wire) => normalizeHookVariants(wire, brief.funnel) : normalizeHookVariants,
   );
 }
-export const hookVariants = (brief: Brief, story: Story): Promise<HookVariant[]> => runTask(hookVariantsTask(brief, story));
-
 // "Mesa de remates": one line sharpened three ways, in place (the lines around it set it up and must still follow).
 export function punchTask(brief: Brief, story: Story, topic: number, line: number) {
   const ctx = punchContext(story, topic, line);
@@ -603,8 +592,6 @@ ${boardRules(brief)}`,
       (wire): Board => settleScreens(brief, normalizeBoard(wire, toolLengths(brief.tool))),
   );
 }
-export const writeBoard = (brief: Brief, story: Story): Promise<Board> => runTask(boardTask(brief, story));
-
 export function reviseBoardTask(
   brief: Brief,
   story: Story,
@@ -636,14 +623,6 @@ ${boardRules(brief)}`,
       (wire): Board => settleScreens(brief, normalizeBoard(wire, toolLengths(brief.tool))),
   );
 }
-export const reviseBoard = (
-  brief: Brief,
-  story: Story,
-  board: Board,
-  note: string,
-  shotNotes: { index: number; note: string }[],
-): Promise<Board> => runTask(reviseBoardTask(brief, story, board, note, shotNotes));
-
 // In production: one shot, one note. The neighbours come along so the shot keeps following on.
 export function rewriteShotTask(brief: Brief, story: Story, board: Board, index: number, note: string): WriterTask<z.infer<typeof ShotWireSchema>, Shot> {
   const shot = board.shots[index];
@@ -681,9 +660,6 @@ ${boardRules(brief)}`,
     },
   );
 }
-export const rewriteShot = (brief: Brief, story: Story, board: Board, index: number, note: string): Promise<Shot> =>
-  runTask(rewriteShotTask(brief, story, board, index, note));
-
 // Lyric videos (series of type music). There is no brief; the series bible still goes along.
 function lyricBrief(series: string): Brief {
   return { ...EMPTY_BRIEF, series };
@@ -996,8 +972,6 @@ ${explainerRules(brief, host)}`,
     },
   );
 }
-export const motionScript = (brief: Brief, target: number | null, layers: number): Promise<MotionScript> => runTask(motionTask(brief, target, layers));
-
 // "Nota del director" for an explainer: the writer returns the whole script with only what the note asks changed,
 // each scene naming the current scene it comes from; mergeNote keeps the rest as it was (ids, hand tweaks, voices).
 // "Escena de código" with a key: the studio's prompt for Opus (shared/codePrompt.ts) as it is, answered as code. The
@@ -1068,9 +1042,6 @@ ${explainerRules(brief, host)}`,
     },
   );
 }
-export const reviseMotion = (brief: Brief, current: MotionScript, note: string, layers: number): Promise<NoteMerge> =>
-  runTask(reviseMotionTask(brief, current, note, layers));
-
 // "Traer la marca desde su web": the writer reads what the page uses and says, and proposes the brand kit.
 export function brandFromSite(facts: SiteFacts, seriesId: string | null): Promise<BrandSuggestion> {
   const who = currentWriter();
@@ -1206,15 +1177,6 @@ Also pick the thumbnail (poster): the second of the strongest settled frame, nev
   const pictures = attached ? [] : sheets.flatMap((s) => (s.jpeg ? [{ label: `Contact sheet, ${s.format === "vertical" ? "9:16" : "16:9"}:`, jpeg: s.jpeg }] : []));
   return { ...t, pictures };
 }
-export const reviewMotion = (
-  brief: Brief,
-  scenes: string,
-  facts: string,
-  sheets: { format: "vertical" | "horizontal"; jpeg: string }[],
-  round: number,
-  earlier: string,
-): Promise<MotionReview> => runTask(reviewMotionTask(brief, scenes, facts, sheets, round, earlier));
-
 // ── "Charlar con Claude" (server/chat.ts) ──────────────────────────────────────────
 // A free conversation: plain text out, streamed. The system blocks are the chat's base and the active skills; the
 // last one is cached, so a long skill is paid once per few minutes, and the conversation itself is cached turn by

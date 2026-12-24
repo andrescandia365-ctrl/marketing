@@ -13,7 +13,6 @@ import {
   FORMULAS,
   HooksWireSchema,
   LEVEL_INFO,
-  LEVELS,
   MEAT_FORMATS,
   MeatsWireSchema,
   ReviewWireSchema,
@@ -371,8 +370,6 @@ export function sampleCopies(pairs: { key: string; hook: string; cta: string }[]
     })),
   };
 }
-
-export const ALL_LEVELS: Level[] = [...LEVELS];
 
 // "De producto a campaña": the product's data (pasted, or brought from the Dropi account) analysed once into the sheet,
 // the KIT_CONTRACT for the landing, the offer fields and the cast line. `method` is the series' own analysis method (the

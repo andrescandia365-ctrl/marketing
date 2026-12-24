@@ -9,6 +9,7 @@ import { api } from "../lib/api.ts";
 import { ensureFont } from "../lib/fonts.ts";
 import { rasterSvg } from "../lib/svgSanitize.ts";
 import { Button, Spinner, inputClass } from "./ui.tsx";
+import { message } from "../lib/text.ts";
 
 async function logoFile(dataUrl: string): Promise<File> {
   const blob = await (await fetch(dataUrl)).blob();
@@ -77,7 +78,7 @@ export function BrandFromWeb({
     try {
       setFound(await api.brandFromWeb(url, seriesId, seriesType));
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(message(e));
     } finally {
       setBusy(null);
     }
@@ -200,7 +201,7 @@ export function BrandFromWeb({
                       await onLogo(await logoFile(found.logo));
                       mark("logo");
                     } catch (e) {
-                      setError(e instanceof Error ? e.message : String(e));
+                      setError(message(e));
                     } finally {
                       setBusy(null);
                     }
@@ -305,7 +306,7 @@ export function BrandFromWeb({
                                   await onCast({ ...pick, name }, await pictureFile(pick), Boolean(sure[key]));
                                   mark(key);
                                 } catch (e) {
-                                  setError(e instanceof Error ? e.message : String(e));
+                                  setError(message(e));
                                 } finally {
                                   setBusy(null);
                                   setAdding(null);

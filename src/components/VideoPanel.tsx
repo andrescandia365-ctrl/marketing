@@ -4,10 +4,13 @@ import type { Board, Brief, Story } from "../../shared/schema.ts";
 import type { TextStyle } from "../../shared/series.ts";
 import { HEADLINE_POSITIONS, HEADLINE_POSITION_LABEL, STORY_FONTS, SUBTITLE_POSITIONS, SUBTITLE_POSITION_LABEL } from "../../shared/storyText.ts";
 import { formatTime, totalSeconds } from "../../shared/template.ts";
-import { download, slug } from "../lib/markdown.ts";
-import { renderPreview, renderVideo, type RenderResult, type ShotMedia } from "../lib/render.ts";
+import { slug } from "../lib/markdown.ts";
+import { renderPreview, renderVideo, type ShotMedia } from "../lib/render.ts";
+import type { RenderResult } from "../lib/encode.ts";
 import type { AudioFile } from "./Audio.tsx";
 import { Button, Notice, Segmented, Spinner, inputClass } from "./ui.tsx";
+import { message } from "../lib/text.ts";
+import { download } from "../lib/files.ts";
 
 const DISCLOSURE = { en: "Illustrative images", es: "Imágenes ilustrativas" };
 
@@ -140,7 +143,7 @@ export function VideoPanel({
       await onSaveStyle(style);
       setSavingStyle("saved");
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(message(e));
       setSavingStyle("");
     }
   }
@@ -173,7 +176,7 @@ export function VideoPanel({
       setResult({ ...out, url: URL.createObjectURL(out.blob) });
       setSaved(await onRendered(out.blob));
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(message(e));
     } finally {
       setProgress(null);
     }
@@ -413,7 +416,7 @@ export function VideoPanel({
             try {
               await onMusic(file);
             } catch (err) {
-              setError(err instanceof Error ? err.message : String(err));
+              setError(message(err));
             } finally {
               setMusicBusy(false);
             }

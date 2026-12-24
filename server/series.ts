@@ -500,26 +500,17 @@ export function screenVideoTemp(id: string): string {
   return join(dir, `.subida-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e9).toString(36)}`);
 }
 
-// A recording in the series library, for playing and seeking: its path, size and type (null: no such video).
-export function libraryVideo(id: string, name: string): { path: string; size: number; type: string } | null {
-  const m = /^[a-z0-9-]{1,60}\.(mp4|webm|mov)$/.exec(name);
-  const path = m ? libraryPath(id, name) : null;
-  if (!m || !path) return null;
-  try {
-    return { path, size: statSync(path).size, type: SCREEN_VIDEO_TYPES[m[1] as keyof typeof SCREEN_VIDEO_TYPES] };
-  } catch {
-    return null;
-  }
-}
-
-export function readLibraryFile(id: string, name: string): { data: Buffer; type: string } {
-  if (!ID.test(id) || !/^[a-z0-9-]{1,60}\.(png|jpg|webp|gif|glb)$/.test(name)) throw new SeriesError("Ese archivo no existe.");
-  const type = name.endsWith(".glb") ? "model/gltf-binary" : Object.entries(IMAGE_EXT).find(([, e]) => name.endsWith(`.${e}`))?.[0] ?? "application/octet-stream";
-  try {
-    return { data: readFileSync(join(LIBRARY_DIR, id, name)), type };
-  } catch {
-    throw new SeriesError("Ese archivo no existe.");
-  }
+// A file of the series library (an image, a rigged character, a screen's recording): where it is and what it holds.
+const LIBRARY_TYPES: Record<string, string> = {
+  ...Object.fromEntries(Object.entries(IMAGE_EXT).map(([type, ext]) => [ext, type])),
+  glb: "model/gltf-binary",
+  ...SCREEN_VIDEO_TYPES,
+};
+export function libraryFile(id: string, name: string): { path: string; type: string } {
+  const ext = /^[a-z0-9-]{1,60}\.([a-z0-9]+)$/.exec(name)?.[1] ?? "";
+  const path = LIBRARY_TYPES[ext] ? libraryPath(id, name) : null;
+  if (!path) throw new SeriesError("Ese archivo no existe.");
+  return { path, type: LIBRARY_TYPES[ext] };
 }
 
 // ── "Fuentes propias de la marca" ─────────────────────────────────────────────────────────────────────────────
