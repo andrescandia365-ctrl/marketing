@@ -4,7 +4,7 @@ Lista de ideas que fueron saliendo. Se construyen solo con "go"; cada título di
 Cada idea dice de dónde salió y qué falta saber antes de hacerla.
 
 ## Construido
-- **Más liviana y más simple (24 Dic 2026, idea 80):** las mismas pantallas y los mismos videos, con menos trabajo por detrás. El render final tarda cerca de un tercio, Publicidad abre sin bajar los clips de la campaña, cada pantalla descarga menos, los pedidos a Claude son más chicos y lo que se repite se cobra como relectura. El código repetido quedó en un solo lugar y las notas del proyecto (`CLAUDE.md`), partidas por tema.
+- **Más liviana y más simple (24 Dic 2026, idea 82):** las mismas pantallas y los mismos videos, con menos trabajo por detrás. El render final tarda cerca de un tercio, Publicidad abre sin bajar los clips de la campaña, cada pantalla descarga menos, los pedidos a Claude son más chicos y lo que se repite se cobra como relectura. El código repetido quedó en un solo lugar y las notas del proyecto (`CLAUDE.md`), partidas por tema.
 - **Dropi, de producto a campaña y mesa de guionistas (1 Dic 2026, idea 79):** conexión con tu cuenta de Dropi por MCP (iniciás sesión en la página de Dropi; solo lectura salvo que lo cambies; cada cambio pide confirmación), «Consultar Dropi» en el Chat, «De producto a campaña» en Publicidad, «Afilar» (mesa de remates) en cada línea, mapa de la pieza con baches, lectura de mesa con las voces de la compu, y los hooks que ganan en Publicidad le llegan al guionista de historias.
 - **Voz en el Chat (28 Nov 2026, idea 78):** «🎤 Dictar» con el dictado del navegador y «🔊 Escuchar» / «Leer las respuestas en voz alta» con las voces de la computadora; gratis, sin clave de OpenAI.
 - **Hooks grabados por vos (28 Nov 2026, idea 77):** «Lo grabé yo (sin IA)» en cada clip de Publicidad y en la subida en lote; una pieza grabada sale sin «Imágenes ilustrativas», a pantalla completa y sin prompts de IA; «Lista para grabar» con lectura en pantalla grande.
@@ -526,7 +526,7 @@ las rutas locales (Modelos, marca desde la web) solo respondan a la app en esta 
 - **Respuestas (4 Oct 2026):** 1, los dos (A y B); 2, A y B; 3, por toma. Falta el "go".
 - **Orden propuesto:** 40 (sin narrador) → 39 A y B (ElevenLabs) → 38 (sonido por toma) → 37 A y B (storyboard dibujado). Los tres primeros tocan la voz y el sonido, así que van juntos.
 
-### 80. Más liviana y más simple (24 Dic 2026) — **Construido**
+### 82. Más liviana y más simple (24 Dic 2026) — **Construido**
 - **De dónde salió:** pediste revisar todo el proyecto, simplificar y optimizar. No se sacó ni cambió ninguna función.
 - **Render final:** un explicativo de 22 s pasó de 167 a 49 segundos, y uno de 40 s, de 204 a 63 (medido acá, en una compu de 4 núcleos). Ahora pintan varias pestañas a la vez; los cuadros son los mismos.
 - **Publicidad con 50 hooks grabados:** antes, al abrirla, el navegador bajaba todos los clips y las voces (116 archivos). Ahora pide solo lo que muestra y está lista en 1,6 segundos en vez de 4,9.
