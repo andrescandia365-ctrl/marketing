@@ -4,7 +4,9 @@
 import { isMetaphorAsset } from "./metaphor.ts";
 import { clipText, videoAssetOf } from "./screenVideo.ts";
 import { z } from "zod";
-import { DISCLOSURE_TAG, MOTION_TEMPLATES, MOTION_TEMPLATE_LABEL, beyondNow, conceptIssues, flagBeyond, hostScenes, labelled, planCameras, sceneElements, timeScenes, tweakScene, type MotionScene, type MotionScript, type Spot } from "./motion.ts";
+import { SCENE_QUIET, FLOOR_SCENE_SECONDS, paceNotes, type PaceNote } from "./floorPace.ts";
+import { FLOOR_INFO, isFloor } from "./funnel.ts";
+import { DISCLOSURE_TAG, MOTION_TEMPLATES, MOTION_TEMPLATE_LABEL, beyondNow, conceptIssues, cutPush, flagBeyond, hostScenes, labelled, planCameras, pushOf, quietGaps, sceneElements, settledAt, timeScenes, tweakScene, type MotionScene, type MotionScript, type MotionTemplate, type MotionTone, type Spot } from "./motion.ts";
 import { fingerprint } from "./text.ts";
 
 export const CRITERIA = ["hook", "readability", "motion", "variety", "brand", "sync"] as const;
@@ -196,6 +198,50 @@ export function describeScenes(scenes: MotionScene[]): string {
       return `Scene ${s.index + 1} (${s.start.toFixed(2)}–${s.end.toFixed(2)} s, ${s.seconds.toFixed(2)} s, template ${s.template}${entry}${reveal}${camera}${label}${flag}${played}${code}${metaphor}): title "${s.title}"; text "${s.text}"; items ${JSON.stringify(s.items)}; image ${s.asset || "none"}${s.assetB ? ` → ${s.assetB}` : ""}; voice "${s.voice}". Elements: ${elements || "none"}.`;
     })
     .join("\n");
+}
+
+// Scenes where the product is at work on screen; a character counts when it presents a real screen or the product.
+const AT_WORK: readonly MotionTemplate[] = ["screen", "zoom", "type", "callouts", "product", "beforeAfter"];
+// How many still stretches are named: the longest ones.
+const QUIET_NAMED = 3;
+
+// What goes against the funnel floor's pace (shared/floorPace.ts) in an explainer as it plays. A notice, never a block:
+// the stretches over 4 s already block on any floor (quietGaps), so they are not named again here.
+export function motionPace(scenes: MotionScene[], tone: MotionTone | undefined, floor?: string | null): PaceNote[] {
+  if (!isFloor(floor) || !scenes.length) return [];
+  const voice = tone ?? "warm";
+  const push = cutPush(voice);
+  const timed = timeScenes(scenes);
+  const [first] = timed;
+  const last = timed[timed.length - 1];
+  const total = last.end;
+  const atWork = timed.filter((s) => AT_WORK.includes(s.template) || (s.template === "character" && Boolean(s.assetB)));
+  const words = sceneElements(last).filter((e) => e.lane === "title" || e.lane === "text" || e.lane === "tag");
+  return paceNotes({
+    floor,
+    total,
+    starts: timed.map((s) => s.start),
+    opening: { what: "la escena 1", seconds: first.seconds, fix: "acortala, o sumá otra escena antes del segundo 5." },
+    product: atWork.reduce((n, s) => n + s.seconds, 0) / total,
+    productAt: atWork[0]?.start ?? null,
+    quiet: quietGaps(scenes, push, SCENE_QUIET[floor])
+      // The last stretch is the call being read: it is meant to hold.
+      .filter((g) => g.to - g.from <= 4.01 && g.to < total - 0.01)
+      .sort((a, b) => b.to - b.from - (a.to - a.from))
+      .slice(0, QUIET_NAMED)
+      .sort((a, b) => a.from - b.from),
+    scenes: { average: total / timed.length, voice },
+    ...(words.length > 0 && { call: last.seconds - Math.max(...words.map((e) => settledAt(last, e, pushOf(last, push)))) }),
+  });
+}
+
+// The same, for the reviewer: its fixes must not undo the floor's pace.
+export function floorFact(scenes: MotionScene[], tone: MotionTone | undefined, floor?: string | null): string {
+  if (!isFloor(floor) || !scenes.length) return "";
+  const total = scenes.reduce((n, s) => n + s.seconds, 0);
+  const [lo, hi] = FLOOR_SCENE_SECONDS[floor][tone ?? "warm"];
+  const notes = motionPace(scenes, tone, floor);
+  return `Pace of the funnel floor (${floor}, ${FLOOR_INFO[floor].label}), on purpose: with this voice it asks for scenes of about ${lo} to ${hi} s, and they last ${(total / scenes.length).toFixed(1)} s on average. What goes against it: ${notes.map((n) => n.text).join(" ") || "nothing."} Judge the pace by this floor, and never fix something else by going against it.`;
 }
 
 const round2 = (x: number) => Math.round(x * 1000) / 1000;

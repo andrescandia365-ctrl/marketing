@@ -106,7 +106,9 @@ test("the guidance block is appended only when a floor is set, and the brief lin
     taskPrompt(hookVariantsTask({ ...EXAMPLE_BRIEF, funnel: "abajo" }, DEMO_STORY)).prompt,
     "abajo",
   );
-  onlyTheBlock(taskPrompt(motionTask(EXAMPLE_BRIEF, 30, 0)).prompt, taskPrompt(motionTask({ ...EXAMPLE_BRIEF, funnel: "medio" }, 30, 0)).prompt, "medio");
+  // An explainer's pace line is the floor's too (tests/floorPace.test.ts); nothing else in it changes.
+  const motion = (brief: typeof EXAMPLE_BRIEF) => taskPrompt(motionTask(brief, 30, 0)).prompt.replace(/\n- Pace for [^\n]*/, "");
+  onlyTheBlock(motion(EXAMPLE_BRIEF), motion({ ...EXAMPLE_BRIEF, funnel: "medio" }), "medio");
 
   const menu = stillMenuPrompt({ brand, brief: bits, references: [] });
   const flooredMenu = stillMenuPrompt({ brand, brief: { ...bits, funnel: "medio" }, references: [] });

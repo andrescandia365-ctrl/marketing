@@ -17,6 +17,8 @@ import { NarrationImport } from "./NarrationImport.tsx";
 import type { AudioFile } from "./Audio.tsx";
 import { Button, Field, Segmented, Spinner, inputClass } from "./ui.tsx";
 import { NO_VOICE_KEY } from "../../shared/noKey.ts";
+import { FLOOR_INFO, isFloor } from "../../shared/funnel.ts";
+import { sceneRangeText } from "../../shared/floorPace.ts";
 
 const smallInput = inputClass.replace("w-full", "");
 
@@ -81,7 +83,13 @@ export function MotionSettings({ piece, set, script, setScript, scenes, brief, a
         />
       )}
 
-      <Field label="Tono" group hint="Sale de la voz del brief. Seco: cortes secos y casi sin efectos. Cálido: pasa de escena con un empuje suave. Absurdo: cortes rápidos y más efectos.">
+      <Field
+        label="Tono"
+        group
+        hint={`Sale de la voz del brief. Seco: cortes secos y casi sin efectos. Cálido: pasa de escena con un empuje suave. Absurdo: cortes rápidos y más efectos.${
+          isFloor(brief.funnel) ? ` En ${FLOOR_INFO[brief.funnel].label}, con este tono, conviene que las escenas duren ${sceneRangeText(brief.funnel, script.tone ?? "warm")}.` : ""
+        }`}
+      >
         <Segmented
           value={script.tone ?? "warm"}
           onChange={(tone) => setScript({ ...script, tone })}

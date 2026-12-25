@@ -55,6 +55,7 @@ import { claudeUsage } from "../shared/usage.ts";
 import { offerOf, paidWinners } from "./ads.ts";
 import { offerBlock, winnersBlock } from "../shared/ads.ts";
 import { funnelBlock, isFloor } from "../shared/funnel.ts";
+import { scenePace } from "../shared/floorPace.ts";
 import { HookElementsWireSchema, hookElementRules, hookElementsPrompt, normalizeHookElements, type HookElement } from "../shared/hookElements.ts";
 import { settleEditFrom, settleScreenShot } from "../shared/transformScreen.ts";
 import { NO_JSON, assemblePrompt, attachNote, readReply, replyErrorText, type PromptOnly } from "../shared/handoff.ts";
@@ -881,7 +882,7 @@ ${/screen recording/.test(cast) ? "A real screen that has a screen recording can
 
 // The studio's rules for an explainer script (a new one or one revised by a note).
 type ExplainerHost = { id: string; name: string; note?: string };
-function explainerRules(brief: Brief, host: ExplainerHost | null): string {
+function explainerRules(brief: Brief, host: ExplainerHost | null, target: number | null = null): string {
   return `The studio's rules:
 - The first scene is a hook that names the problem within 2 seconds, as the question the viewer already asks themselves, in their words.
 - Something new appears on screen every 2 to 4 seconds: a scene change, a label, a step, a zoom. Never a still stretch longer than 4 seconds.
@@ -909,7 +910,7 @@ ${
 - camera, the move inside each scene: hold (still), push (slowly closer), pull (slowly back to the whole), pan (slides across), drift (floats a little). Choose it for what the scene shows and vary it across the piece; never the same move three scenes in a row. Hold on scenes that are mostly words to read (a hook with no picture, type, steps, contradiction, stat, logo) and on zoom, which makes its own move: words never move while they are read. Push in on the product or the real screen. callouts and beforeAfter only hold, push or pull, so their labels stay pinned to the picture. Drift and pan suit a character or a picture.${brief.tone === "dry" ? " This piece is dry: mostly hold, and a slow push on the product or the real screen; no pull, pan or drift." : ""}
 - world, the flat illustrated place the scenes sit in, drawn by the app in tints of the brand's own colours, quiet behind the words: store (shelves, counter, fridge), street (shop fronts, an awning), home (window, sofa, shelf), desk (monitor, desk, notes) or none (the plain background). Pick the place where the problem lives and set it once for the piece${getSeries(brief.series)?.type === "ecommerce" ? "; this series sells products for the home, so lean to home" : "; this series is software for a business, so lean to store (the shop floor) or desk (the back office)"}. Give a scene its own world only when it happens somewhere else (the street outside before the store), or none where the scene needs nothing behind it. The place is a setting, never a claim: it never shows a feature, a number or a word.
 - The last scene is the logo with a soft call to action. Its line calls back to the hook: the same problem, now solved, not a new idea.
-${brief.narrator === "without" ? "- No narrator: leave every scene's voice and emotion empty. Titles, labels, the typed text and the product in use carry the meaning; keep it readable without a voice.\n" : ""}- Pace for the brief's comic voice (${brief.tone}): ${TONE_PACE[brief.tone]}
+${brief.narrator === "without" ? "- No narrator: leave every scene's voice and emotion empty. Titles, labels, the typed text and the product in use carry the meaning; keep it readable without a voice.\n" : ""}${paceLine(brief, target)}
 - The product and the logo are the big moments: they land on the music's strongest hits (the app moves their cuts there).
 - music: a mood (calm, drive or bright) and a tempo for the synthesized score.
 - caption: the text to post with the video, 1 to 3 sentences in the piece's tone, about this problem in its own words; never "excited to share" or generic SaaS language; nothing unverified without [VERIFY].`;
@@ -929,7 +930,7 @@ Write a motion-graphics explainer, not a story: ${series?.type === "ecommerce" ?
 
 ${castBlock(cast, layers)}
 
-${explainerRules(brief, host)}`,
+${explainerRules(brief, host, target)}`,
     MotionScriptSchema,
     (wire) => {
       const wireWorld = wire.world;
@@ -1083,12 +1084,28 @@ export function nameScreen(seriesId: string | null, picture: string, fileName: s
   );
 }
 
-// Voice → pacing (PLAYBOOK §3.1): how many scenes, how long they hold, how they change and how much sounds.
-const TONE_PACE: Record<Brief["tone"], string> = {
-  dry: "3 to 5 scenes, one claim each, long holds and empty space; scenes change with hard cuts; very few sounds (the product and the logo). Played straight, never winking.",
-  warm: "4 to 5 scenes at a comfortable rhythm; soft pushes between scenes; a few gentle sounds, a soft one on the logo.",
-  absurdist: "6 to 8 scenes, some under 2 seconds; hard, fast changes; one comic accent at a time. The scale can be big, the claims stay what the brand does today.",
+// Voice → pacing (PLAYBOOK §3.1): how many scenes and how long they hold (`scenes`), and how they change and how much
+// sounds (`style`). On a funnel floor the first part is the floor's (shared/floorPace.ts); the voice keeps the second.
+const TONE_PACE: Record<Brief["tone"], { scenes: string; style: string }> = {
+  dry: {
+    scenes: "3 to 5 scenes, one claim each, long holds and empty space",
+    style: "scenes change with hard cuts; very few sounds (the product and the logo). Played straight, never winking.",
+  },
+  warm: {
+    scenes: "4 to 5 scenes at a comfortable rhythm",
+    style: "soft pushes between scenes; a few gentle sounds, a soft one on the logo.",
+  },
+  absurdist: {
+    scenes: "6 to 8 scenes, some under 2 seconds",
+    style: "hard, fast changes; one comic accent at a time. The scale can be big, the claims stay what the brand does today.",
+  },
 };
+function paceLine(brief: Brief, target: number | null): string {
+  const { scenes, style } = TONE_PACE[brief.tone];
+  return isFloor(brief.funnel)
+    ? `- Pace for this floor (${brief.funnel}) in the brief's voice (${brief.tone}): ${scenePace(brief.funnel, brief.tone, target)}; ${style}`
+    : `- Pace for the brief's comic voice (${brief.tone}): ${scenes}; ${style}`;
+}
 
 // The quality loop: the reviewer looks at the contact sheet(s) and the app's measurements, scores six things from 1
 // to 10 and turns the three worst problems into edits of the script.

@@ -149,10 +149,16 @@ describe("recorrido de la app", { concurrency: 1 }, () => {
     const page = await openPage(app);
     try {
       await page.getByRole("button", { name: /abajo, Decidir/ }).click();
+      await page.getByText("Tranquilo y directo, sin chistes sobre la oferta.").waitFor();
       await page.getByRole("button", { name: "Ver un ejemplo", exact: true }).click();
       await page.getByRole("button", { name: /Quedarse sin mercadería a la tarde/ }).click();
       await page.getByRole("button", { name: "Ver un ejemplo", exact: true }).click();
       await page.getByText(/falta una prueba confirmada o una oferta real/).waitFor();
+      // The floor's pace is a notice: it goes to the director's note with one click, and it blocks nothing.
+      const pace = page.getByRole("region", { name: "Ritmo de Decidir" });
+      await pace.getByText(/El dolor ocupa el \d+ % de la pieza/).waitFor();
+      await pace.getByRole("button", { name: "Pasar a la nota" }).click();
+      assert.match(await page.getByRole("textbox", { name: /Notas para esta ronda/ }).inputValue(), /Ajustá el ritmo al piso Decidir/);
     } finally {
       await page.context().close();
     }
@@ -168,6 +174,11 @@ describe("recorrido de la app", { concurrency: 1 }, () => {
       await page.getByText(/Se lee:|Cada texto se queda lo suficiente para leerlo/).first().waitFor();
       await page.getByLabel("Portada").waitFor();
       await page.getByText("Portada (el primer cuadro del video)").waitFor();
+      // The tone picked in the studio is the one the writer is asked with.
+      await page.getByRole("button", { name: "Seco", exact: true }).click();
+      const asked = page.waitForResponse((r) => r.url().endsWith("/api/motion"));
+      await page.getByText("Otro guion, con claude.ai").locator("xpath=..").getByRole("button", { name: "Copiar el prompt para claude.ai" }).click();
+      assert.match(((await (await asked).json()) as { prompt: string }).prompt, /Comedic voice: dry[\s\S]*Pace for the brief's comic voice \(dry\)/);
       await page.getByRole("button", { name: "Reproducir con sonido" }).click();
       await page.getByRole("button", { name: /Pausa/ }).click();
     } finally {

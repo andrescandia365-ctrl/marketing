@@ -11,7 +11,10 @@ import type { HookElement } from "../../shared/hookElements.ts";
 import type { PunchOption } from "../../shared/punch.ts";
 import type { PromptOnly } from "../../shared/handoff.ts";
 import { PunchPanel } from "./PunchPanel.tsx";
+import { PaceNotes } from "./PaceNotes.tsx";
 import { StoryMapView, TableRead } from "./StoryTools.tsx";
+import { storyPace } from "../../shared/floorPace.ts";
+import { withLine } from "../lib/text.ts";
 
 type Props = {
   story: Story;
@@ -64,7 +67,7 @@ export function StoryView({ story, round, length, busy, problems, dismissed, onR
     if (!seed?.text) return;
     setNote((n) => {
       if (!seed.on) return n.split("\n").filter((row) => row.trim() !== seed.text.trim()).join("\n").trim();
-      return n.includes(seed.text) ? n : n.trim() ? `${n.trim()}\n${seed.text}` : seed.text;
+      return withLine(n, seed.text);
     });
     if (seed.on) box.current?.scrollIntoView({ block: "center" });
   }, [seed]);
@@ -179,7 +182,7 @@ export function StoryView({ story, round, length, busy, problems, dismissed, onR
         </section>
       ))}
 
-      <StoryMapView story={story} />
+      <StoryMapView story={story} floor={funnel} />
       <TableRead story={story} target={target} />
 
       <div className="rounded-xl border border-line bg-white p-4">
@@ -254,6 +257,15 @@ export function StoryView({ story, round, length, busy, problems, dismissed, onR
       )}
 
       <LoopsMap story={story} />
+
+      <PaceNotes
+        floor={funnel}
+        notes={storyPace(story, funnel)}
+        onNote={(text) => {
+          setNote((n) => withLine(n, text));
+          box.current?.scrollIntoView({ block: "center" });
+        }}
+      />
 
       <ChecksPanel
         problems={problems}

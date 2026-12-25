@@ -42,6 +42,8 @@ import {
   type MotionReview,
   type QualityRound,
   type QualityState,
+  floorFact,
+  motionPace,
 } from "../../shared/motionQuality.ts";
 import { api, askPrompt, asks, type FinalJob, type MediaFileRecord, type MediaRecord } from "../lib/api.ts";
 import { encodeFrames } from "../lib/encode.ts";
@@ -118,8 +120,9 @@ import { MotionSceneList } from "./MotionSceneList.tsx";
 import { MotionScriptBar } from "./MotionScriptBar.tsx";
 import { MotionToggles } from "./MotionToggles.tsx";
 import { MotionStoryboardPanel } from "./MotionStoryboardPanel.tsx";
-import { message } from "../lib/text.ts";
+import { message, withLine } from "../lib/text.ts";
 import { audioDuration, loadImage } from "../lib/files.ts";
+import { hasPace } from "../../shared/floorPace.ts";
 
 export type MotionOpen = { piece: MotionPiece; media: Record<string, MediaRecord>; music: MediaFileRecord | null };
 
@@ -173,6 +176,8 @@ export function MotionStudio({ projectId, brief, series, initial, voiceAvailable
   const [note, setNote] = useState("");
   // "Nota del director": what to change in the script, the rest stays.
   const [directorNote, setDirectorNote] = useState("");
+  // The studio's top, where the director's note is.
+  const scriptBar = useRef<HTMLElement>(null);
   const [soundInfo, setSoundInfo] = useState("");
   const [progress, setProgress] = useState<number | null>(null);
   const [results, setResults] = useState<(RenderResult & { url: string; format: "vertical" | "horizontal"; saved: string; srt: string })[]>([]);
@@ -525,8 +530,10 @@ export function MotionStudio({ projectId, brief, series, initial, voiceAvailable
   }
 
   const target = piece.durationMode === "manual" ? piece.target : null;
+  // An explainer's tone is picked here, not in the brief: another script, a note or a review asks with it.
+  const asking = useMemo(() => (script?.tone && script.tone !== brief.tone ? { ...brief, tone: script.tone } : brief), [brief, script?.tone]);
   async function writeScript(reply?: string) {
-    const result = await work("write", () => api.motion(brief, target, layers.length, reply), reply !== undefined);
+    const result = await work("write", () => api.motion(asking, target, layers.length, reply), reply !== undefined);
     if (!result) return;
     remember(`write-${Date.now()}`);
     setSelected(null);
@@ -543,7 +550,7 @@ export function MotionStudio({ projectId, brief, series, initial, voiceAvailable
   async function applyNote(reply?: string) {
     const text = directorNote.trim();
     if (!script || !text) return;
-    const result = await work("note", () => api.motionRevise(brief, script, text, layers.length, reply), reply !== undefined);
+    const result = await work("note", () => api.motionRevise(asking, script, text, layers.length, reply), reply !== undefined);
     if (!result) return;
     if (result.demo) {
       setNote(
@@ -744,7 +751,9 @@ export function MotionStudio({ projectId, brief, series, initial, voiceAvailable
       roundWorld.cutBlur === true,
       { wordByWord: wordByWordOn(piece), heard: heardCount, voiced: voiced.length },
     );
-    return { scenesText: describeScenes(roundScenes), facts, made, blobs };
+    // On a funnel floor the reviewer also hears its pace, so no fix undoes it.
+    const pace = floorFact(roundScenes, working.tone, brief.funnel);
+    return { scenesText: describeScenes(roundScenes), facts: pace ? `${facts}\n${pace}` : facts, made, blobs };
   }
 
   // One review taken into the piece (the writer's, or one pasted from claude.ai): flags, the AI's thumbnail, fixes.
@@ -801,7 +810,7 @@ export function MotionStudio({ projectId, brief, series, initial, voiceAvailable
         lastSheets = made.map((m, k) => ({ format: m.format, blob: blobs[k] }));
         setReviewing(`Ronda ${round} de ${MAX_ROUNDS}: la IA mira los cuadros…`);
         const { review, demo } = await api.motionReview(
-          brief,
+          asking,
           scenesText,
           facts,
           made.map((m) => ({ format: m.format, jpeg: sheetJpeg(m.canvas) })),
@@ -858,12 +867,12 @@ export function MotionStudio({ projectId, brief, series, initial, voiceAvailable
     }
   }
   const manualAsk = (m: ManualRound) =>
-    asks.motionReview(brief, m.scenesText, m.facts, m.formats.map((format) => ({ format })), m.round, m.earlier.join("\n"));
+    asks.motionReview(asking, m.scenesText, m.facts, m.formats.map((format) => ({ format })), m.round, m.earlier.join("\n"));
   async function applyManual(reply: string) {
     const m = manual;
     if (!m) return;
     if (m.key !== keyNow) throw new Error("Cambiaste el explicativo después de armar la hoja. Armala de nuevo y copiá el prompt otra vez.");
-    const { review } = await api.motionReview(brief, m.scenesText, m.facts, m.formats.map((format) => ({ format })), m.round, m.earlier.join("\n"), reply);
+    const { review } = await api.motionReview(asking, m.scenesText, m.facts, m.formats.map((format) => ({ format })), m.round, m.earlier.join("\n"), reply);
     const taken = takeRound(m.script, review, m.round, m.formats, false);
     const earlierRounds = m.round > 1 && quality ? quality.rounds.slice(0, m.round - 1) : [];
     const state = stateFor(taken.step.script, m.formats, taken.step.passed, [...earlierRounds, taken.record]);
@@ -1177,7 +1186,7 @@ export function MotionStudio({ projectId, brief, series, initial, voiceAvailable
 
   const vertical = piece.format === "vertical";
   return (
-    <section className="space-y-5">
+    <section ref={scriptBar} className="space-y-5">
       <MotionScriptBar
         series={series}
         script={script}
@@ -1189,9 +1198,9 @@ export function MotionStudio({ projectId, brief, series, initial, voiceAvailable
         handoffs={
           noKey
             ? {
-                write: { prompt: () => askPrompt(asks.motion(brief, target, layers.length)), paste: (reply) => writeScript(reply) },
+                write: { prompt: () => askPrompt(asks.motion(asking, target, layers.length)), paste: (reply) => writeScript(reply) },
                 note: {
-                  prompt: () => (script ? askPrompt(asks.motionRevise(brief, script, directorNote.trim(), layers.length)) : Promise.reject(new Error("Todavía no hay guion."))),
+                  prompt: () => (script ? askPrompt(asks.motionRevise(asking, script, directorNote.trim(), layers.length)) : Promise.reject(new Error("Todavía no hay guion."))),
                   paste: (reply) => applyNote(reply),
                 },
               }
@@ -1281,6 +1290,12 @@ export function MotionStudio({ projectId, brief, series, initial, voiceAvailable
               openCode={openCode}
               openMetaphor={openMetaphor}
               openFunnel={openFunnel}
+              floor={hasPace(total) ? brief.funnel : null}
+              pace={motionPace(scenes, script.tone, brief.funnel)}
+              onPaceNote={(text) => {
+                setDirectorNote((n) => withLine(n, text));
+                scriptBar.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+              }}
             />
           </div>
 
