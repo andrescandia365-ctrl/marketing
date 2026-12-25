@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { EpisodeError, EpisodeWireSchema, REPEAT_MIN, type EpisodeWire, appendEpisode, episodeEntries, episodeMarkdown, moveTally, nextEpisodeNumber, type MoveTally } from "../shared/episodes.ts";
 import { describeDrift, drift, recordAppend, sections, type AppendRecord } from "../scripts/playbookSync.ts";
-import { runTask, type WriterTask } from "./claude.ts";
+import type { WriterTask } from "./claude.ts";
 
 export const REPO_ROOT = fileURLToPath(new URL("../", import.meta.url));
 const RESEARCH = "PLAYBOOK.md";
@@ -68,9 +68,8 @@ function libraryContext(research: string): string {
     .join("\n\n");
 }
 
-export const draftEpisode = (summary: string, root = REPO_ROOT): Promise<{ n: number; entry: string }> => runTask(draftEpisodeTask(summary, root));
-
-// The same request as a task, so it can also go to claude.ai by copy and paste.
+// A summary into the next numbered entry of the case library, as a writer task (it can also go to claude.ai by copy
+// and paste).
 export function draftEpisodeTask(summary: string, root = REPO_ROOT): WriterTask<EpisodeWire, { n: number; entry: string }> {
   const research = read(root, RESEARCH);
   const n = nextEpisodeNumber(research);

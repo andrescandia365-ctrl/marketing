@@ -4,26 +4,11 @@
 import { useEffect, useState } from "react";
 import type { ImageProviderInfo } from "../../shared/schema.ts";
 import { api } from "../lib/api.ts";
+import { useSavedPick } from "../lib/savedPick.ts";
+import { message } from "../lib/text.ts";
 import { Button, Spinner, inputClass } from "./ui.tsx";
 
 const PICK_KEY = "generar-imagen-proveedor";
-
-function readPick(): string {
-  try {
-    return localStorage.getItem(PICK_KEY) ?? "";
-  } catch {
-    return "";
-  }
-}
-function savePick(id: string) {
-  try {
-    localStorage.setItem(PICK_KEY, id);
-  } catch {
-    /* private window: the pick is only for this page */
-  }
-}
-
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 // The generators that really make a picture: the placeholder only writes the prompt on a grey card.
 export function realImageProviders(list: ImageProviderInfo[]): ImageProviderInfo[] {
@@ -59,7 +44,7 @@ type Props = {
 
 export function GenerateImage({ prompt, aspect, blocked, fileName, onFile }: Props) {
   const [providers, setProviders] = useState<ImageProviderInfo[] | null>(null);
-  const [pick, setPick] = useState(readPick);
+  const [pick, setPick] = useSavedPick(PICK_KEY);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -99,10 +84,7 @@ export function GenerateImage({ prompt, aspect, blocked, fileName, onFile }: Pro
             className={`${inputClass} w-auto py-1 text-xs`}
             value={provider.id}
             aria-label="Generador de imágenes"
-            onChange={(e) => {
-              setPick(e.target.value);
-              savePick(e.target.value);
-            }}
+            onChange={(e) => setPick(e.target.value)}
           >
             {ready.map((p) => (
               <option key={p.id} value={p.id}>

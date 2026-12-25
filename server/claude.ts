@@ -22,11 +22,7 @@ import {
   normalizeStory,
   type Board,
   type Brief,
-  type ImageReview,
   type Menu,
-  type ProductShot,
-  type SegmentEdit,
-  type Sheet,
   type SheetTemplate,
   type Shot,
   type Story,
@@ -39,17 +35,8 @@ import { MOTION_TEMPLATES, MotionNoteSchema, MotionScriptSchema, READ_LETTERS_PE
 import { mergeNote, noteView, type NoteMerge } from "../shared/motionNote.ts";
 import { recordingNote, settleClips } from "../shared/screenVideo.ts";
 import { MotionReviewSchema, NO_SHEET_REPLY, normalizeReview, sheetFileName, type MotionReview, type MotionReviewWire } from "../shared/motionQuality.ts";
-import {
-  BackgroundPromptsSchema,
-  LyricElementsSchema,
-  LyricIdeasSchema,
-  SecondLinesSchema,
-  type BackgroundPrompts,
-  type LyricElements,
-  type LyricIdeas,
-  type SecondLanguage,
-} from "../shared/lyrics.ts";
-import { LyricPlatesSchema, type LyricPlatesDraft } from "../shared/plates.ts";
+import { BackgroundPromptsSchema, LyricElementsSchema, LyricIdeasSchema, SecondLinesSchema, type SecondLanguage } from "../shared/lyrics.ts";
+import { LyricPlatesSchema } from "../shared/plates.ts";
 import { LENGTHS } from "../shared/template.ts";
 import { CAST, PRACTICES, WORKS_TODAY, explainerHost, seriesCorrespondent } from "../shared/series.ts";
 import { MASCOT_ASSET } from "../shared/mascot.ts";
@@ -671,7 +658,6 @@ function numbered(lines: string[]): string {
   return lines.map((l, i) => `${i}. ${l}`).join("\n");
 }
 
-export const lyricIdeas = (series: string, title: string, artist: string, lines: string[]): Promise<LyricIdeas> => runTask(lyricIdeasTask(series, title, artist, lines));
 export function lyricIdeasTask(series: string, title: string, artist: string, lines: string[]) {
   return askTask(
     lyricBrief(series),
@@ -699,8 +685,6 @@ const TRANSLATE_INTO: Record<Exclude<SecondLanguage, "otro">, string> = {
 
 // The smaller line under each lyric line: its romanization, or a translation into the language asked for ("otro":
 // the one the person typed).
-export const secondLines = (series: string, lines: string[], mode: "romanize" | "translate", language: SecondLanguage = "es", other = "") =>
-  runTask(secondLinesTask(series, lines, mode, language, other));
 export function secondLinesTask(
   series: string,
   lines: string[],
@@ -720,7 +704,6 @@ export function secondLinesTask(
 }
 
 // A few graphics timed to lyric lines. The app draws the motif; the person can paste a picture later.
-export const lyricElements = (series: string, title: string, artist: string, lines: string[]): Promise<LyricElements> => runTask(lyricElementsTask(series, title, artist, lines));
 export function lyricElementsTask(series: string, title: string, artist: string, lines: string[]) {
   return askTask(
     lyricBrief(series),
@@ -737,8 +720,6 @@ Propose 3 to 6 graphics. For each: the line number, a label of one to three word
 
 // The director's pass: plates for a code-drawn lyric video. Not a finished frame, and not one picture per line.
 type PlateNow = { title: string; from: number; to: number; look: string; motif: string };
-export const lyricPlates = (series: string, title: string, artist: string, lines: string[], note: string, current: PlateNow[]): Promise<LyricPlatesDraft> =>
-  runTask(lyricPlatesTask(series, title, artist, lines, note, current));
 export function lyricPlatesTask(series: string, title: string, artist: string, lines: string[], note: string, current: PlateNow[]) {
   return askTask(
     lyricBrief(series),
@@ -766,7 +747,6 @@ Plates already there: ${current.length ? current.map((plate) => `${plate.from}-$
 
 // Background clips for a lyric video, written for the image/video tool the person uses (its profile goes along).
 type BackgroundArgs = [series: string, tool: string, title: string, lines: string[], style: { palette: string[]; mood: string }, format: "vertical" | "horizontal"];
-export const backgroundPrompts = (...args: BackgroundArgs): Promise<BackgroundPrompts> => runTask(backgroundPromptsTask(...args));
 export function backgroundPromptsTask(...[series, tool, title, lines, style, format]: BackgroundArgs) {
   return askTask(
     { ...lyricBrief(series), tool, format },
@@ -785,7 +765,6 @@ Rules: abstract and organic (light, fabric, water, smoke, paint, plants, sky), s
 
 // Looks at an uploaded image (or a frame of a clip) against its shot: the moment, the cast, no text or logos.
 type ReviewArgs = [brief: Brief, shot: { title: string; action: string; prompt: string; what: "image" | "clip" }, setups: { name: string; identity: string }[], picture: string, refs: Picture[]];
-export const reviewPicture = (...args: ReviewArgs): Promise<ImageReview> => runTask(reviewPictureTask(...args));
 export function reviewPictureTask(...[brief, shot, setups, picture, refs]: ReviewArgs) {
   return askTask(
     brief,
@@ -803,7 +782,6 @@ ${refs.length ? "The approved reference images of the series' cast come first; t
 
 // E-commerce: a clean picture of the episode's product, made to cut out with the tool's background removal and
 // keep in the series' cast as its reference.
-export const productShot = (brief: Brief): Promise<ProductShot> => runTask(productShotTask(brief));
 export function productShotTask(brief: Brief) {
   return askTask(
     brief,
@@ -817,7 +795,6 @@ Write the prompt for one clean product picture the person will make with the too
 
 // One object changed in a shot's image with the tool's segments ("cambiá solo el yogur"). Never to cover or remove
 // a watermark: the route refuses that before it gets here.
-export const segmentEdit = (brief: Brief, shot: Shot, note: string): Promise<SegmentEdit> => runTask(segmentEditTask(brief, shot, note));
 export function segmentEditTask(brief: Brief, shot: Shot, note: string) {
   return askTask(
     brief,
@@ -835,8 +812,6 @@ Say what to select and write the edit prompt for that selection only. Keep chara
 
 // A reference sheet for the series' cast, made in the tool before any motion so faces and places never drift.
 // People: always invented adults, never a real person's likeness, never sexualized.
-export const referenceSheet = (series: string, template: SheetTemplate, details: Record<string, string>, age: number): Promise<Sheet> =>
-  runTask(referenceSheetTask(series, template, details, age));
 export function referenceSheetTask(series: string, template: SheetTemplate, details: Record<string, string>, age: number) {
   const given = Object.entries(details)
     .map(([k, v]) => `- ${k}: ${v.trim() || "(empty: choose it)"}`)
@@ -1067,7 +1042,6 @@ Propose the brand kit for the series' motion graphics: a background, a text colo
 
 // "Analizar un anuncio que funciona" (PLAYBOOK §3.2): the vision model tears a reference ad down into its structure.
 // The picture goes only to the model that looks at pictures, for this request; the series keeps the written teardown.
-export const teardownAd = (seriesId: string | null, picture: string, note: string): Promise<ReferenceWire> => runTask(teardownTask(seriesId, picture, note));
 export function teardownTask(seriesId: string | null, picture: string, note: string): WriterTask<ReferenceWire, ReferenceWire> {
   const series = seriesId ? getSeries(seriesId) : null;
   const system = [SYSTEM, ...(series ? contextBlocks({ ...EMPTY_BRIEF, series: series.id }, false, { allScreens: true, hookElements: false }) : [])];
