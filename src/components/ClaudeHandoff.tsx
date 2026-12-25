@@ -19,9 +19,11 @@ type Props = {
   title?: string;
   disabled?: boolean;
   className?: string;
+  // The pictures a request looks at, to download and attach in claude.ai (data URLs, in the prompt's order).
+  attachments?: { name: string; url: string }[];
 };
 
-export function ClaudeHandoff({ via, what, title, disabled = false, className = "" }: Props) {
+export function ClaudeHandoff({ via, what, title, disabled = false, className = "", attachments = [] }: Props) {
   const [prompt, setPrompt] = useState<PromptOnly | null>(null);
   const [copied, setCopied] = useState(false);
   const [show, setShow] = useState(false);
@@ -81,6 +83,29 @@ export function ClaudeHandoff({ via, what, title, disabled = false, className = 
         )}
       </div>
       {prompt && <p className={prompt.chars > LONG_PROMPT ? "text-amber-700" : "text-muted"}>{promptSizeText(prompt.chars)}</p>}
+      {prompt?.attach?.length ? (
+        <div className="rounded border border-line bg-slate-50 p-1.5">
+          <p className="font-semibold">Adjuntá en claude.ai, con el prompt y en este orden:</p>
+          <ol className="ml-4 list-decimal">
+            {prompt.attach.map((label, i) => {
+              const file = attachments[i];
+              return (
+                <li key={i}>
+                  {label.replace(/:$/, "")}
+                  {file && (
+                    <>
+                      {" · "}
+                      <a className="underline hover:text-ink" href={file.url} download={file.name}>
+                        Bajar {file.name}
+                      </a>
+                    </>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+      ) : null}
       {show && prompt && (
         <textarea
           className={`${inputClass} font-mono text-[11px]`}

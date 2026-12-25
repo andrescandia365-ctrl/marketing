@@ -4,9 +4,9 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { EpisodeError, EpisodeWireSchema, REPEAT_MIN, appendEpisode, episodeEntries, episodeMarkdown, moveTally, nextEpisodeNumber, type MoveTally } from "../shared/episodes.ts";
+import { EpisodeError, EpisodeWireSchema, REPEAT_MIN, type EpisodeWire, appendEpisode, episodeEntries, episodeMarkdown, moveTally, nextEpisodeNumber, type MoveTally } from "../shared/episodes.ts";
 import { describeDrift, drift, recordAppend, sections, type AppendRecord } from "../scripts/playbookSync.ts";
-import { askWith, currentWriter, WriterError } from "./claude.ts";
+import type { WriterTask } from "./claude.ts";
 
 export const REPO_ROOT = fileURLToPath(new URL("../", import.meta.url));
 const RESEARCH = "PLAYBOOK.md";
@@ -68,9 +68,9 @@ function libraryContext(research: string): string {
     .join("\n\n");
 }
 
-export async function draftEpisode(summary: string, root = REPO_ROOT): Promise<{ n: number; entry: string }> {
-  const who = currentWriter();
-  if (!who) throw new WriterError("Para pasar un resumen a la plantilla hace falta una IA conectada. Cargá una clave en Modelos.");
+// A summary into the next numbered entry of the case library, as a writer task (it can also go to claude.ai by copy
+// and paste).
+export function draftEpisodeTask(summary: string, root = REPO_ROOT): WriterTask<EpisodeWire, { n: number; entry: string }> {
   const research = read(root, RESEARCH);
   const n = nextEpisodeNumber(research);
   const system = `You keep the episode case library of a marketing research file that studies how a satirical news show builds its segments, to borrow the structure (never the content, names or politics) for brand storytelling. Below are the file's move library (§2.5) and the episode library (§2.6) with its entry template and the episodes logged so far.
@@ -92,6 +92,5 @@ The summary:
 """
 ${summary}
 """`;
-  const ep = await askWith(who, [system], prompt, EpisodeWireSchema);
-  return { n, entry: episodeMarkdown(n, ep) };
+  return { system: [system], prompt, schema: EpisodeWireSchema, finish: (ep) => ({ n, entry: episodeMarkdown(n, ep) }) };
 }

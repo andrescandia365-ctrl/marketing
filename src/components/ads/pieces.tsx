@@ -19,6 +19,7 @@ import { Button, Spinner, inputClass } from "../ui.tsx";
 import { FloorTag } from "../EmbudoPicker.tsx";
 import { tagFloor } from "../../../shared/funnel.ts";
 import type { ElementSet, HookElement } from "../../../shared/hookElements.ts";
+import { NO_VOICE_KEY } from "../../../shared/noKey.ts";
 import type { PieceMediaState, VoiceClip } from "../../lib/adsMedia.ts";
 
 const LEVEL_CHIP: Record<Level, string> = {
@@ -376,7 +377,7 @@ function VoiceBox({
           </Button>
         )}
       </div>
-      {!canGenerate && <p className="text-muted">Para generarla falta la clave de OpenAI en Modelos; podés subir las voces.</p>}
+      {!canGenerate && <p className="text-muted">{NO_VOICE_KEY}</p>}
     </div>
   );
 }

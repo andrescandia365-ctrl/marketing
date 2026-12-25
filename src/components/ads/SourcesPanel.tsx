@@ -6,6 +6,7 @@ import { adsFileUrl } from "../../lib/api.ts";
 import { ClaudeHandoff, type Handoff } from "../ClaudeHandoff.tsx";
 import { Button, Notice, Spinner, inputClass } from "../ui.tsx";
 import { LevelChip, Tag } from "./pieces.tsx";
+import { NO_LISTEN_KEY } from "../../../shared/noKey.ts";
 import { message } from "../../lib/text.ts";
 
 type Props = {
@@ -228,7 +229,7 @@ export function SourcesPanel({
       <div className="rounded-xl border border-line bg-white p-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h3 className="text-sm font-semibold">Clips de anuncios previos</h3>
-          <span className="text-xs text-muted">{transcription ? "Transcribe con OpenAI (whisper-1), misma clave que la voz." : "Sin OPENAI_API_KEY: pegá la transcripción a mano."}</span>
+          <span className="text-xs text-muted">{transcription ? "Transcribe con OpenAI (whisper-1), misma clave que la voz." : NO_LISTEN_KEY.clips}</span>
         </div>
         {demo && (
           <p className="mt-1 text-xs text-muted">

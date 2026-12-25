@@ -2,6 +2,7 @@
 paths:
   - "server/**/*.ts"
   - "iniciar.sh"
+  - "scripts/browsers.*"
   - "vite.config.ts"
 ---
 
@@ -48,3 +49,16 @@ paths:
   video opens and seeks without being read into memory. `logFile.ts` is the rolling JSON log next to the projects
   (tokens, spend). `run.ts` runs a program the person installed (Demucs, WhisperX) to its end, with a time limit and the
   caller's own words for each failure.
+
+## Starting it, on Ubuntu and the Mac (idea 80)
+
+- `iniciar.sh` runs on Ubuntu and the Mac: `--produccion` builds only when the code changed and runs `npm start` on PORT
+  (8787), plain is `npm run dev`, `--acceso` writes a .desktop entry (Exec `--produccion`, with `PLAYBOOK_PAUSA=1` so an
+  error stays readable), `--ia` asks the writer again. It loads nvm, offers ffmpeg with apt (Homebrew on the Mac) and,
+  on Linux with no browser, `snap install chromium`, then opens the browser when the app answers (polled with node's
+  fetch; curl may be missing).
+- `scripts/browsers.mjs` is where render.mjs and the e2e harness look for a browser (`browserTries`: CHROME_PATH alone,
+  else Chrome, Edge, the Linux binaries in `LINUX_BROWSERS`, Playwright's Chromium, the default) and the help texts by
+  system (`browserHelp`, `ffmpegHelp`; finalRender uses `ffmpegHelp`).
+- The API answers this computer only (`server/network.ts`, `mayUseApi` on the socket address, middleware on /api/*);
+  `ALLOW_LAN=1` opens it to the local network. `onlyHere` routes stay this computer only either way.

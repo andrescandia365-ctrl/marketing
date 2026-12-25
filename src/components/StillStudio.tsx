@@ -53,6 +53,7 @@ import { AlignField, FitField, KeepOutField, PlacementField, useBrandFontsReady,
 import { FloorTag } from "./EmbudoPicker.tsx";
 import { HookElementsPanel } from "./HookElementsPanel.tsx";
 import type { HookElement } from "../../shared/hookElements.ts";
+import { GenerateImage } from "./GenerateImage.tsx";
 import { message } from "../lib/text.ts";
 
 export type StillOpen = { key: string; initial: { piece: unknown } | null };
@@ -546,6 +547,7 @@ export function StillStudio({ projectId, brief, series, tools, initial, aiReady,
               </span>
             )}
           </div>
+          <GenerateImage prompt={imagePrompt} aspect="vertical" fileName="fija-imagen" onFile={uploadPicture} />
           <div className="flex flex-wrap items-end gap-4 text-xs">
             <KeepOutField
               label="Marca de agua de la herramienta"

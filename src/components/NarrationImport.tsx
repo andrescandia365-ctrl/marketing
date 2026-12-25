@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { narrationText, splitNarration, type NarrationLine, type NarrationPart } from "../lib/narration.ts";
 import { CopyButton } from "./CopyButton.tsx";
 import { Button, Spinner, inputClass } from "./ui.tsx";
+import { NO_LISTEN_KEY } from "../../shared/noKey.ts";
 import { message } from "../lib/text.ts";
 
 export function NarrationImport({
@@ -110,7 +111,7 @@ export function NarrationImport({
           {busy === "split" && <Spinner />}
         </label>
         {!autoSync && (
-          <p className="text-xs text-muted">Sin OPENAI_API_KEY la app corta en las pausas; con la clave, encuentra cada línea por sus palabras.</p>
+          <p className="text-xs text-muted">{NO_LISTEN_KEY.narration}</p>
         )}
         {error && <p className="text-xs text-neg">{error}</p>}
         {result && (

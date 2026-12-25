@@ -5,6 +5,7 @@
 import { useState } from "react";
 import { METAPHOR_SETTINGS, emptyMetaphor, isMetaphorAsset, type SceneMetaphor } from "../../shared/metaphor.ts";
 import type { MotionScene } from "../../shared/motion.ts";
+import { GenerateImage } from "./GenerateImage.tsx";
 import { Button, inputClass } from "./ui.tsx";
 import { message } from "../lib/text.ts";
 import { ShownPrompt, usePromptCopy } from "./CopyButton.tsx";
@@ -158,6 +159,13 @@ export function MetaphorPanel({ scene, tools, update, busy }: Props) {
           </Button>
         )}
       </div>
+      <GenerateImage
+        prompt={m.image.trim() ? tools.imagePrompt(scene) : ""}
+        aspect="square"
+        blocked={m.cast.length ? "Esta metáfora usa personajes del elenco (@ref): hacela en Grok con sus imágenes de referencia." : null}
+        fileName={`metafora-${scene.id}`}
+        onFile={upload}
+      />
       <details>
         <summary className="cursor-pointer text-muted">Pegar la respuesta de Opus</summary>
         <textarea className={`${inputClass} mt-1 py-1.5 text-xs`} rows={4} value={paste} placeholder={"IMAGEN: …\nVIDEO: …\nCAST: …"} aria-label="Respuesta de Opus" onChange={(e) => setPaste(e.target.value)} />

@@ -19,6 +19,7 @@ import {
 } from "../../shared/audio.ts";
 import { SHOT_LENGTHS, type Character, type Shot } from "../../shared/schema.ts";
 import { Button, Spinner, inputClass } from "./ui.tsx";
+import { NO_VOICE_KEY } from "../../shared/noKey.ts";
 import { message } from "../lib/text.ts";
 import { CopyButton } from "./CopyButton.tsx";
 
@@ -264,9 +265,16 @@ export function VoiceRow(props: VoiceRowProps) {
               {voice ? "Generar de nuevo" : "Generar voz"}
             </Button>
           ) : (
-            <span className="text-xs text-muted">Para la voz generada falta OPENAI_API_KEY en .env.</span>
+            <>
+              <span className="w-full text-xs text-muted">{NO_VOICE_KEY}</span>
+              {!voice && <Recorder line={line} onDone={(blob) => act(() => props.onVoice(index, blob, `toma-${index + 1}-grabada`))} />}
+            </>
           )}
-          {voice && <AudioSlot label="" file={voice} onFile={() => undefined} onRemove={() => props.onRemove(index, "voice")} />}
+          {voiceAvailable ? (
+            voice && <AudioSlot label="" file={voice} onFile={() => undefined} onRemove={() => props.onRemove(index, "voice")} />
+          ) : (
+            <AudioSlot label="Subir audio" file={voice} onFile={(f) => act(() => props.onVoice(index, f, f.name))} onRemove={() => props.onRemove(index, "voice")} />
+          )}
         </div>
       )}
 

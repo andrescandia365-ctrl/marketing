@@ -59,7 +59,8 @@ or change there, not here; a new code file goes in its `paths`.
   SURE] approximations: check them against the apps when they change.
 - A request or a saved file that fails its zod check answers with the first problem in Spanish, the field and what is
   wrong (`checkErrorText`, `shared/errors.ts`), never a bare "faltaban datos".
-- API keys stay on the server. Images come back as data URLs so the video canvas is never tainted.
+- API keys stay on the server, and the API answers this computer only (`server/network.ts`; `ALLOW_LAN=1` opens it to
+  the local network). Images come back as data URLs so the video canvas is never tainted.
 - Tool features change: edit the tool's `.md` in `server/tools/`, never hard-code them. Tag each line [DOCS], [NOT SURE]
   or [TESTED]. Series are edited in the app (Brief → Editar serie / + Nueva serie); their files are in Spanish, and the
   "Lo que existe hoy" list is the only thing the writer may show as real (heading name in `shared/series.ts`).
@@ -69,14 +70,16 @@ or change there, not here; a new code file goes in its `paths`.
   mascot covers it).
 
 ## Commands
+- `bash iniciar.sh` — how the person opens the app (Ubuntu or Mac): installs what is missing and runs it. `--produccion`
+  builds it and serves it on 8787, `--acceso` puts it in the applications menu, `--ia` picks the writer.
 - `npm run dev` — API on 8787 + Vite on 5173 (proxied `/api`).
 - `npm run typecheck`, `npm run build`, `npm start`.
 - `npm test` — `node:test` + tsx over `tests/` (the pure logic in `shared/` and the timing in `src/lib`, plus a guard
   that the drawing code never reads a clock or `Math.random`).
 - `npm run e2e` — Playwright (`playwright-core`) starts the API and Vite on free ports, with temporary project, ads and
   library folders and no writer keys, and walks Playbook, one explainer, and a Publicidad batch of 2 ads plus the Meta
-  (Spanish and English) and TikTok CSVs. It tries `CHROME_PATH`, Chrome, Edge, then Chromium already installed under
-  `PLAYWRIGHT_BROWSERS_PATH` (`chromium-*/chrome-linux*/chrome`). `npx playwright-core install chromium` puts one there.
+  (Spanish and English) and TikTok CSVs. It opens the browser `scripts/browsers.mjs` finds, as the final render does
+  (`CHROME_PATH`, Chrome, Edge, Chromium). `npx playwright-core install chromium` puts one there.
 - `npm run playbook` — says whether `PLAYBOOK.md` and `server/playbook.md` drifted; `-- --write` records them in step.
 - `npx tsx server/clock-check.ts` — lyric clock harness (kick grid, lyric gate, frames 100 and 400); needs the API on
   8787 and the same `PROJECTS_DIR`.

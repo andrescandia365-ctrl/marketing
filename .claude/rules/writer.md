@@ -2,10 +2,10 @@
 paths:
   - "server/{claude,kimi,adsWriter,usage,episodes,demo,settings}.ts"
   - "server/{engine,playbook,ads}.md"
-  - "shared/{handoff,adsHandoff,usage,episodes}.ts"
+  - "shared/{handoff,adsHandoff,noKey,usage,episodes}.ts"
   - "src/components/{ClaudeHandoff,EpisodesPanel,ModelsPanel,ReviewHandoff}.tsx"
   - "src/components/ads/PartsHandoff.tsx"
-  - "src/lib/{api,handoffWalk}.ts"
+  - "src/lib/{api,handoffWalk,keyState}.ts"
   - "scripts/playbook*"
 ---
 
@@ -39,6 +39,15 @@ paths:
   splits long requests into prompts (`PASTE_PER_PROMPT`, `part`/`parts`, `PartsHandoff`, walk state in
   src/lib/handoffWalk.ts); pasted platform texts carry their hook/CTA sig and only fresh ones are used
   (`withSigs`/`freshCopies`, shared/adsHandoff.ts).
+- Every writer job works without a key (idea 81): the ones that only ran on the writer are WriterTasks too (`askTask` in
+  server/claude.ts: `reviewPictureTask`, `productShotTask`, `segmentEditTask`, `referenceSheetTask`, `teardownTask`,
+  `lyricIdeasTask`, `secondLinesTask`, `lyricElementsTask`, `lyricPlatesTask`, `backgroundPromptsTask`;
+  `draftEpisodeTask` in server/episodes.ts) and go through `viaWriter` with `handoff`. A task with pictures puts
+  `attachNote` before its request and answers the prompt with `attach` (the labels, in order); `ClaudeHandoff` lists
+  them with download links (`attachments`; the upload review sends the cast references first, the picture last).
+  `useNoKey` (src/lib/keyState.ts, set by App) tells far components there is no key. What no chat can do (voice,
+  listening) says what to do instead from `shared/noKey.ts` (`NO_VOICE_KEY`, `NO_LISTEN_KEY`); with no voice key a
+  generated-voice line offers the recorder and an upload.
 - "Tokens por pedido" in Modelos: every writer reply's usage (Claude's and the OpenAI-compatible providers', streamed
   ones asking stream_options.include_usage and dropping it if rejected) is normalised by
   `claudeUsage`/`chatUsage`/`chunkUsage` (`shared/usage.ts`) and logged per askWith call by `meter` (`server/usage.ts`;

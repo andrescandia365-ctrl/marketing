@@ -1,3 +1,4 @@
+import { imageAspectRatio } from "../../shared/mediaModels.ts";
 import { guardedPrompt, toDataUrl, type ImageProvider } from "./util.ts";
 
 const MODEL = process.env.REPLICATE_IMAGE_MODEL || "black-forest-labs/flux-schnell";
@@ -20,7 +21,7 @@ export const replicate: ImageProvider = {
       body: JSON.stringify({
         input: {
           prompt: guardedPrompt(req),
-          aspect_ratio: req.aspect === "vertical" ? "9:16" : "16:9",
+          aspect_ratio: imageAspectRatio(req.aspect),
           output_format: "png",
         },
       }),

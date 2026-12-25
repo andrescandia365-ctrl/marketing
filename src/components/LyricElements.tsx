@@ -11,6 +11,7 @@ import {
   type LyricPiece,
 } from "../../shared/lyrics.ts";
 import { Button, Notice, inputClass } from "./ui.tsx";
+import { ClaudeHandoff, type Handoff } from "./ClaudeHandoff.tsx";
 
 type Props = {
   piece: LyricPiece;
@@ -18,6 +19,8 @@ type Props = {
   suggesting: boolean;
   images: Record<number, HTMLImageElement>;
   onSuggest: () => void;
+  // With no AI key: the same suggestion by copy and paste with claude.ai.
+  handoff?: Handoff | null;
   onAdd: () => void;
   onChange: (id: string, patch: Partial<LyricElement>) => void;
   onRemove: (id: string) => void;
@@ -28,7 +31,7 @@ type Props = {
 
 const small = inputClass.replace("w-full", "");
 
-export function LyricElements({ piece, busy, suggesting, images, onSuggest, onAdd, onChange, onRemove, onImage, onClearImage, onNext }: Props) {
+export function LyricElements({ piece, busy, suggesting, images, onSuggest, onAdd, onChange, onRemove, onImage, onClearImage, onNext, handoff }: Props) {
   const ready = piece.lines.length > 0;
   return (
     <div className="space-y-4">
@@ -39,12 +42,13 @@ export function LyricElements({ piece, busy, suggesting, images, onSuggest, onAd
       {!ready && <Notice tone="warn">Sincronizá la letra primero. Cada elemento se prende cuando empieza su verso.</Notice>}
       <div className="flex flex-wrap gap-2">
         <Button onClick={onSuggest} disabled={!ready || busy}>
-          {suggesting ? "Pensando…" : "Sugerir con IA"}
+          {suggesting ? "Pensando…" : handoff ? "Ver un ejemplo" : "Sugerir con IA"}
         </Button>
         <Button variant="secondary" onClick={onAdd} disabled={!ready || busy || piece.elements.length >= LYRIC_ELEMENT_MAX}>
           Agregar uno
         </Button>
       </div>
+      {handoff && ready && <ClaudeHandoff title="Sugerir con IA" what="los elementos" disabled={busy} via={handoff} />}
       <ul className="space-y-3">
         {piece.elements.map((el) => {
           const img = el.slot ? images[el.slot] : undefined;

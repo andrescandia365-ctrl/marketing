@@ -4,6 +4,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
+import { ffmpegHelp } from "../scripts/browsers.mjs";
 import { PROJECTS_DIR } from "./projects.ts";
 
 const SCRIPT = fileURLToPath(new URL("../render.mjs", import.meta.url));
@@ -34,7 +35,7 @@ export type FinalJob = {
 const jobs = new Map<string, FinalJob>();
 
 export function startFinal(project: string, formats: ("vertical" | "horizontal")[], origin: string): FinalJob {
-  if (!ffmpegAvailable()) throw new RenderError("Para el render final hace falta ffmpeg. En la Mac: brew install ffmpeg (o volvé a correr bash iniciar.sh).");
+  if (!ffmpegAvailable()) throw new RenderError(ffmpegHelp());
   if (!LOCAL.test(origin)) throw new RenderError("El render final solo corre desde la app en esta compu.");
   if ([...jobs.values()].some((j) => j.project === project && !j.done)) throw new RenderError("Ya hay un render final andando para esta pieza.");
   const job: FinalJob = { id: randomUUID(), project, formats, current: formats[0], progress: 0, done: false, error: "", files: [], subtitles: [] };

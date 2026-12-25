@@ -220,4 +220,3 @@ export const LyricPlatesSchema = z.object({
     .describe("At most 8 plates. Choruses that repeat share a motif and change it."),
   note: z.string().describe("One sentence in Spanish (Rioplatense) on what to look at. Empty if nothing."),
 });
-export type LyricPlatesDraft = z.infer<typeof LyricPlatesSchema>;

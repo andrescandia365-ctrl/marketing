@@ -25,7 +25,9 @@ import {
 import { voiceStemHelps } from "../../shared/demucs.ts";
 import { buildPlates } from "../../shared/plates.ts";
 import type { Brief, SeriesInfo } from "../../shared/schema.ts";
-import { api, projectFileUrl, type MediaFileRecord, type MediaRecord } from "../lib/api.ts";
+import { api, askPrompt, asks, projectFileUrl, sendAsk, type MediaFileRecord, type MediaRecord, type WriterAsk } from "../lib/api.ts";
+import { useNoKey } from "../lib/keyState.ts";
+import { ClaudeHandoff, type Handoff } from "./ClaudeHandoff.tsx";
 import { audioDuration, blobToDataUrl } from "../lib/files.ts";
 import { lyricPulse } from "../../shared/lyricPulse.ts";
 import { levelsFor, monoOf, wordLevels, wordSpans } from "../../shared/lyricAct.ts";
@@ -38,6 +40,7 @@ import type { AudioFile } from "./Audio.tsx";
 import { Button, Field, Notice, Segmented, Spinner, inputClass } from "./ui.tsx";
 import { MAX_CLIPS, VideoTab, type BgClip } from "./LyricVideoTab.tsx";
 import { TapSync, LineEditor } from "./LyricSync.tsx";
+import { NO_LISTEN_KEY } from "../../shared/noKey.ts";
 import { message } from "../lib/text.ts";
 
 export type LyricOpen = { piece: LyricPiece; music: MediaFileRecord | null; media: Record<string, MediaRecord> };
@@ -232,6 +235,17 @@ export function LyricStudio({ projectId, brief, series, initial, autoSync, demuc
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId, piece]);
 
+  // A writer request: on the writer (or the sample) through `work`, or with a reply pasted from claude.ai, where an
+  // error goes back to the claude.ai box instead of the studio's notice.
+  function ask<T>(kind: NonNullable<typeof busy>, request: WriterAsk<T>, reply?: string): Promise<T | null> {
+    return reply === undefined ? work(kind, () => sendAsk(request)) : sendAsk(request, reply);
+  }
+  // With no AI key, each writer button also offers copy and paste with claude.ai.
+  const noKey = useNoKey();
+  const handoff = <T,>(request: () => WriterAsk<T>, paste: (reply: string) => Promise<unknown>): Handoff | null =>
+    noKey ? { prompt: () => askPrompt(request()), paste } : null;
+  const backgroundsAsk = () => asks.lyricBackgrounds(series.id, brief.tool, piece.title, texts, piece.style, piece.format);
+
   async function work<T>(kind: NonNullable<typeof busy>, fn: () => Promise<T>): Promise<T | null> {
     setError("");
     setBusy(kind);
@@ -416,8 +430,9 @@ export function LyricStudio({ projectId, brief, series, initial, autoSync, demuc
     setPiece((p) => ({ ...p, secondText, lines: p.lines.map((l, i) => ({ ...l, second: list[i] ?? "" })) }));
   }
 
-  async function aiSecond(mode: "romanize" | "translate") {
-    const result = await work("second", () => api.secondLines(series.id, texts, mode, piece.secondLanguage, piece.secondOther));
+  const secondAsk = (mode: "romanize" | "translate") => asks.secondLines(series.id, texts, mode, piece.secondLanguage, piece.secondOther);
+  async function aiSecond(mode: "romanize" | "translate", reply?: string) {
+    const result = await ask("second", secondAsk(mode), reply);
     if (!result) return;
     setSecondText(result.lines.join("\n"));
     const check =
@@ -453,10 +468,11 @@ export function LyricStudio({ projectId, brief, series, initial, autoSync, demuc
     if (projectId) await api.removeMedia(projectId, slot, "image").catch(() => undefined);
   }
 
-  async function aiElements() {
+  const elementsAsk = () => asks.lyricElements(series.id, piece.title, piece.artist, piece.lines.map((l) => l.text));
+  async function aiElements(reply?: string) {
     if (!piece.lines.length) return;
     if (piece.elements.length && !confirm("Esto reemplaza los elementos que ya cargaste.")) return;
-    const result = await work("elements", () => api.lyricElements(series.id, piece.title, piece.artist, piece.lines.map((l) => l.text)));
+    const result = await ask("elements", elementsAsk(), reply);
     if (!result) return;
     const old = piece.elements.map((e) => e.slot);
     set({
@@ -472,19 +488,11 @@ export function LyricStudio({ projectId, brief, series, initial, autoSync, demuc
     set({ plates: buildPlates(piece.text, piece.lines.map((line) => line.text)), plateOn: true });
   }
 
-  async function aiPlates() {
+  const platesAsk = () => asks.lyricPlates(series.id, piece.title, piece.artist, piece.lines.map((line) => line.text), piece.plateNote, piece.plates);
+  async function aiPlates(reply?: string) {
     if (!piece.lines.length) return;
     if (piece.plates.length && !confirm("Esto reemplaza las placas que ya armaste.")) return;
-    const result = await work("plates", () =>
-      api.lyricPlates(
-        series.id,
-        piece.title,
-        piece.artist,
-        piece.lines.map((line) => line.text),
-        piece.plateNote,
-        piece.plates,
-      ),
-    );
+    const result = await ask("plates", platesAsk(), reply);
     if (!result) return;
     set({ plates: result.plates, plateOn: true, plateNote: piece.plateNote || result.idea });
     setNote([result.idea, result.note, "Revisá el motivo de cada placa."].filter(Boolean).join(" "));
@@ -550,8 +558,9 @@ export function LyricStudio({ projectId, brief, series, initial, autoSync, demuc
     });
   }
 
-  async function aiIdeas() {
-    const result = await work("ideas", () => api.lyricIdeas(series.id, piece.title, piece.artist, texts));
+  const ideasAsk = () => asks.lyricIdeas(series.id, piece.title, piece.artist, texts);
+  async function aiIdeas(reply?: string) {
+    const result = await ask("ideas", ideasAsk(), reply);
     if (!result) return;
     setPiece((p) => ({
       ...p,
@@ -744,6 +753,12 @@ export function LyricStudio({ projectId, brief, series, initial, autoSync, demuc
                 </Button>
               </span>
             </div>
+            {noKey && (
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                <ClaudeHandoff title="Romanizar" what="la romanización" disabled={!texts.length || busy !== null} via={handoff(() => secondAsk("romanize"), (reply) => aiSecond("romanize", reply))!} />
+                <ClaudeHandoff title="Traducir" what="la traducción" disabled={!texts.length || !toLanguage || busy !== null} via={handoff(() => secondAsk("translate"), (reply) => aiSecond("translate", reply))!} />
+              </div>
+            )}
           </Field>
           <div className="md:col-span-2">
             <Button onClick={() => setTab("sync")} disabled={missingSong.length > 0}>
@@ -770,7 +785,7 @@ export function LyricStudio({ projectId, brief, series, initial, autoSync, demuc
                   <p className="text-xs text-muted">
                     La IA escucha la canción y le pone tiempo a cada palabra de tu letra.
                     {piece.language === "gn" && " No conoce el guaraní: escucha sin idioma. Si sale mal, sincronizá tocando."}
-                    {!autoSync && " Necesita OPENAI_API_KEY en .env."}
+                    {!autoSync && ` ${NO_LISTEN_KEY.lyrics}`}
                   </p>
                   {demucs && (
                     <label className="flex items-start gap-2 text-xs">
@@ -874,6 +889,7 @@ export function LyricStudio({ projectId, brief, series, initial, autoSync, demuc
           onToggle={(plateOn) => set({ plateOn })}
           onBuild={armPlates}
           onAsk={() => void aiPlates()}
+          handoff={handoff(platesAsk, (reply) => aiPlates(reply))}
           onSeek={playFrom}
         />
       )}
@@ -885,6 +901,7 @@ export function LyricStudio({ projectId, brief, series, initial, autoSync, demuc
           suggesting={busy === "elements"}
           images={elementImages}
           onSuggest={() => void aiElements()}
+          handoff={handoff(elementsAsk, (reply) => aiElements(reply))}
           onAdd={addElement}
           onChange={patchElement}
           onRemove={(id) => void removeElement(id)}
@@ -909,12 +926,9 @@ export function LyricStudio({ projectId, brief, series, initial, autoSync, demuc
           onLayers={addLayers}
           onClearLayers={clearLayers}
           onRemoveClip={removeClip}
-          onPrompts={() =>
-            work("prompts", async () => {
-              const result = await api.lyricBackgrounds(series.id, brief.tool, piece.title, texts, piece.style, piece.format);
-              return result;
-            })
-          }
+          onPrompts={() => ask("prompts", backgroundsAsk())}
+          promptsHandoff={noKey ? { prompt: () => askPrompt(backgroundsAsk()), paste: (reply) => sendAsk(backgroundsAsk(), reply) } : null}
+          ideasHandoff={handoff(ideasAsk, (reply) => aiIdeas(reply))}
           busy={busy}
           projectId={projectId}
           projectsDir={projectsDir}
@@ -922,7 +936,7 @@ export function LyricStudio({ projectId, brief, series, initial, autoSync, demuc
           setStyle={setStyle}
           onBackground={addBackground}
           onRemoveBackground={removeBackground}
-          onIdeas={aiIdeas}
+          onIdeas={() => void aiIdeas()}
           onSaveStyle={saveStyleToSeries}
           setBusy={setBusy}
           setError={setError}

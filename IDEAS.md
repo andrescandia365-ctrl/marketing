@@ -5,6 +5,8 @@ Cada idea dice de dónde salió y qué falta saber antes de hacerla.
 
 ## Construido
 - **Más liviana y más simple (24 Dic 2026, idea 82):** las mismas pantallas y los mismos videos, con menos trabajo por detrás. El render final tarda cerca de un tercio, Publicidad abre sin bajar los clips de la campaña, cada pantalla descarga menos, los pedidos a Claude son más chicos y lo que se repite se cobra como relectura. El código repetido quedó en un solo lugar y las notas del proyecto (`CLAUDE.md`), partidas por tema.
+- **Toda la app sin clave (16 Dic 2026, idea 81):** los 11 pedidos a la IA que todavía pedían clave también tienen el recuadro «Con claude.ai»; los que miran imágenes dicen cuáles adjuntar y en qué orden. Lo que un chat no puede hacer (generar voz, escuchar audio) dice qué hacer en su lugar.
+- **Lista para producir en Ubuntu (12 Dic 2026, idea 80):** `bash iniciar.sh --produccion` arma la app y la abre, `--acceso` la deja en el menú de aplicaciones; el render final encuentra el Chromium de Ubuntu, la app responde solo a tu compu y «Generar la imagen» por API llega a Imagen fija, Estáticos y las metáforas.
 - **Dropi, de producto a campaña y mesa de guionistas (1 Dic 2026, idea 79):** conexión con tu cuenta de Dropi por MCP (iniciás sesión en la página de Dropi; solo lectura salvo que lo cambies; cada cambio pide confirmación), «Consultar Dropi» en el Chat, «De producto a campaña» en Publicidad, «Afilar» (mesa de remates) en cada línea, mapa de la pieza con baches, lectura de mesa con las voces de la compu, y los hooks que ganan en Publicidad le llegan al guionista de historias.
 - **Voz en el Chat (28 Nov 2026, idea 78):** «🎤 Dictar» con el dictado del navegador y «🔊 Escuchar» / «Leer las respuestas en voz alta» con las voces de la computadora; gratis, sin clave de OpenAI.
 - **Hooks grabados por vos (28 Nov 2026, idea 77):** «Lo grabé yo (sin IA)» en cada clip de Publicidad y en la subida en lote; una pieza grabada sale sin «Imágenes ilustrativas», a pantalla completa y sin prompts de IA; «Lista para grabar» con lectura en pantalla grande.
@@ -538,6 +540,21 @@ las rutas locales (Modelos, marca desde la web) solo respondan a la app en esta 
 - **Cómo se comprobó:** las pruebas de siempre y el recorrido con el navegador, más la versión vieja y la nueva abiertas a la par: cuadro por cuadro en los explicativos (los dos formatos) y los videos de letra, control por control en Imagen fija, Explicativos, Editar serie y Publicidad.
 - **No probado:** el ahorro con la API de Claude de verdad (acá no hay clave): es la cuenta con los precios publicados. En Modelos → «Tokens por pedido», al pasar el mouse por la columna «Caché» se ve cuánto se leyó y cuánto se escribió.
 
+### 81. Toda la app sin clave (16 Dic 2026) — **Construido**
+- **De dónde salió:** preguntaste si la app anda sin clave de API, como un armador de prompts, y dijiste que todo tiene que poder usarse así.
+- **Qué hay:** los 11 pedidos a la IA que todavía pedían clave ahora tienen el recuadro «Con claude.ai», como el resto: la revisión de la imagen o el clip que subís, «Cambiar un solo objeto», el producto recortado, la hoja de personaje o lugar, «Desarmar el anuncio», los episodios del playbook y, en los videos de letra, la segunda línea, las ideas de colores, los elementos, las placas y los prompts del fondo. Los que miran imágenes dicen cuáles adjuntar en claude.ai y en qué orden, y dejan bajarlas.
+- **Lo que no puede hacer un chat:** generar voz y escuchar audio. Sin la clave de OpenAI cada botón dice qué hacer en su lugar: grabar o subir la voz (o que la diga Grok), sincronizar tocando o con un .lrc, cortar la narración en las pausas, pegar la transcripción.
+- **Arriba de todo** el aviso pasó de «Modo de muestra» a «Modo sin clave» y explica cómo se usa.
+
+### 80. Lista para producir en Ubuntu (12 Dic 2026) — **Construido**
+- **De dónde salió:** pediste terminar la app y dejarla lista para producir, ignorando «nada de funciones nuevas». Corre en tu notebook con Ubuntu.
+- **Qué hay:**
+  - `bash iniciar.sh --produccion` arma la app (solo si cambió el código) y la abre en http://localhost:8787. `bash iniciar.sh --acceso` la deja en el menú de aplicaciones de Ubuntu. Carga Node desde nvm si hace falta.
+  - El render final en Ubuntu: `iniciar.sh` ofrece ffmpeg con apt (no Homebrew) y Chromium con snap si no hay navegador; el render y la prueba en el navegador encuentran Chrome, Edge o Chromium de Ubuntu solos (`scripts/browsers.mjs`).
+  - La app solo responde a tu compu: otro dispositivo de la red recibe un aviso. `ALLOW_LAN=1` en `.env` la abre a tu red.
+  - «Generar la imagen» por API en Imagen fija, Estáticos y las escenas metáfora (lo que faltaba de la idea 71), con el mismo prompt que copiarías a Grok. Las metáforas con personajes del elenco siguen en Grok (necesitan sus referencias @).
+- **Queda afuera:** una tanda entera de clips con un botón y su costo total, y las ediciones y extensiones de video de xAI (idea 71); los kits para los clips de Publicidad (idea 72); el cuerpo largo grabado de un tirón (idea 77).
+
 ### 79. Dropi, de producto a campaña y mesa de guionistas (1 Dic 2026) — **Construido**
 - **De dónde salió:** querías que el Chat hable con Dropi por MCP (tu cuenta es de Argentina y el MCP de Dropi ya te anduvo) y mejoras de historia y de recorrido. Go a todo.
 - **Cómo conectar Dropi (cuando estés en la compu):**
@@ -619,7 +636,7 @@ las rutas locales (Modelos, marca desde la web) solo respondan a la app en esta 
 - **Imágenes:** los modelos de imagen de la tabla aparecen en el selector de generador de imágenes que ya estaba (Producción y Publicidad), con su precio.
 - **El gasto:** Modelos → «Gasto en imágenes y clips por API»: últimos 7 y 30 días y lo último que se generó. Es la estimación de la tabla; la factura del proveedor manda. Los pedidos que fallan no se cuentan.
 - **Seguridad:** las claves quedan en la compu (nunca van al navegador), y los clips por API solo se piden desde la app en esta compu. Los videos se bajan apenas están listos (los links del proveedor duran poco) y se borran de la carpeta temporal a las 24 h.
-- **No entra todavía:** generar desde Imagen fija, Estáticos y las escenas metáfora; una tanda entera con un botón y su costo total; las ediciones y extensiones de video de xAI.
+- **No entra todavía:** una tanda entera con un botón y su costo total; las ediciones y extensiones de video de xAI. (Imagen fija, Estáticos y las escenas metáfora ya generan por API: idea 80.)
 
 ### 70. Subir clips en lote y próxima tanda (24 Oct 2026) — **Construido**
 - **Qué es:** en Publicidad, los clips que devuelve Grok se suben de a muchos porque el nombre del archivo dice el lugar, y después de importar un CSV de métricas Combinar propone la próxima tanda. La propuesta es código: la IA no decide qué se queda.
@@ -1251,6 +1268,5 @@ las rutas locales (Modelos, marca desde la web) solo respondan a la app en esta 
 - **Episodios de The Daily Show:** seguir sumando resúmenes al playbook (§2.6) para encontrar patrones.
 
 ## Decisiones pendientes
-- Mergear el PR #1 para que la rama principal tenga todo.
 - Kimi: probar la calidad real (rioplatense, callbacks, reglas) y si conviene bajar el razonamiento para que sea más rápido.
-- Publicar la app online: hoy no hace falta (corre en tu compu, sin base de datos). Si algún día sí, hace falta un hosting para el servidor de Node.
+- Publicar la app online: decidido que no (corre en tu compu, sin base de datos). Si algún día sí, hace falta un hosting para el servidor de Node.

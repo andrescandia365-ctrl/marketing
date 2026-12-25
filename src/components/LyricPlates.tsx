@@ -3,6 +3,7 @@ import { PLATE_LOOK_LABEL, PLATE_LOOKS, type LyricPiece, type LyricPlate, type P
 import { joinPlate, splitPlate } from "../../shared/plates.ts";
 import { drawLyricFrame } from "../lib/lyricRender.ts";
 import { Button, Field, inputClass } from "./ui.tsx";
+import { ClaudeHandoff, type Handoff } from "./ClaudeHandoff.tsx";
 
 type Props = {
   piece: LyricPiece;
@@ -14,11 +15,13 @@ type Props = {
   onToggle: (on: boolean) => void;
   onBuild: () => void;
   onAsk: () => void;
+  // With no AI key: the same direction by copy and paste with claude.ai.
+  handoff?: Handoff | null;
   onSeek: (t: number) => void;
 };
 
 // The edit: one plate per stretch, a thumb of the frame, and the one thing the plate is about.
-export function LyricPlates({ piece, cuts, busy, suggesting, onChange, onNote, onToggle, onBuild, onAsk, onSeek }: Props) {
+export function LyricPlates({ piece, cuts, busy, suggesting, onChange, onNote, onToggle, onBuild, onAsk, onSeek, handoff }: Props) {
   const vertical = piece.format === "vertical";
   const [tw, th] = vertical ? [120, 213] : [240, 135];
   return (
@@ -32,7 +35,7 @@ export function LyricPlates({ piece, cuts, busy, suggesting, onChange, onNote, o
           Armar desde la letra
         </Button>
         <Button variant="secondary" onClick={onAsk} disabled={busy || piece.lines.length === 0}>
-          {suggesting ? "Pidiendo…" : "Pedir la dirección"}
+          {suggesting ? "Pidiendo…" : handoff ? "Ver un ejemplo de dirección" : "Pedir la dirección"}
         </Button>
         {piece.plates.length > 0 && (
           <Button variant="ghost" onClick={() => onToggle(!piece.plateOn)} disabled={busy}>
@@ -40,6 +43,7 @@ export function LyricPlates({ piece, cuts, busy, suggesting, onChange, onNote, o
           </Button>
         )}
       </div>
+      {handoff && <ClaudeHandoff title="Pedir la dirección" what="la dirección de las placas" disabled={busy || piece.lines.length === 0} via={handoff} />}
       <Field label="Nota para la dirección" hint="Qué cambiar en la próxima pasada. La IA la lee cuando se la pedís.">
         <textarea className={`${inputClass} min-h-20`} value={piece.plateNote} onChange={(e) => onNote(e.target.value)} />
       </Field>

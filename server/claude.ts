@@ -22,11 +22,7 @@ import {
   normalizeStory,
   type Board,
   type Brief,
-  type ImageReview,
   type Menu,
-  type ProductShot,
-  type SegmentEdit,
-  type Sheet,
   type SheetTemplate,
   type Shot,
   type Story,
@@ -39,17 +35,8 @@ import { MOTION_TEMPLATES, MotionNoteSchema, MotionScriptSchema, READ_LETTERS_PE
 import { mergeNote, noteView, type NoteMerge } from "../shared/motionNote.ts";
 import { recordingNote, settleClips } from "../shared/screenVideo.ts";
 import { MotionReviewSchema, NO_SHEET_REPLY, normalizeReview, sheetFileName, type MotionReview, type MotionReviewWire } from "../shared/motionQuality.ts";
-import {
-  BackgroundPromptsSchema,
-  LyricElementsSchema,
-  LyricIdeasSchema,
-  SecondLinesSchema,
-  type BackgroundPrompts,
-  type LyricElements,
-  type LyricIdeas,
-  type SecondLanguage,
-} from "../shared/lyrics.ts";
-import { LyricPlatesSchema, type LyricPlatesDraft } from "../shared/plates.ts";
+import { BackgroundPromptsSchema, LyricElementsSchema, LyricIdeasSchema, SecondLinesSchema, type SecondLanguage } from "../shared/lyrics.ts";
+import { LyricPlatesSchema } from "../shared/plates.ts";
 import { LENGTHS } from "../shared/template.ts";
 import { CAST, PRACTICES, WORKS_TODAY, explainerHost, seriesCorrespondent } from "../shared/series.ts";
 import { MASCOT_ASSET } from "../shared/mascot.ts";
@@ -70,7 +57,7 @@ import { offerBlock, winnersBlock } from "../shared/ads.ts";
 import { funnelBlock, isFloor } from "../shared/funnel.ts";
 import { HookElementsWireSchema, hookElementRules, hookElementsPrompt, normalizeHookElements, type HookElement } from "../shared/hookElements.ts";
 import { settleEditFrom, settleScreenShot } from "../shared/transformScreen.ts";
-import { NO_JSON, assemblePrompt, readReply, replyErrorText, type PromptOnly } from "../shared/handoff.ts";
+import { NO_JSON, assemblePrompt, attachNote, readReply, replyErrorText, type PromptOnly } from "../shared/handoff.ts";
 
 const ENGINE = readFileSync(new URL("./engine.md", import.meta.url), "utf8");
 const PLAYBOOK = readFileSync(new URL("./playbook.md", import.meta.url), "utf8");
@@ -260,11 +247,9 @@ function chatTarget(w: Writer): ChatTarget {
   return { label: w.label, baseUrl: baseUrlOf(provider), key: keyOf(provider) ?? "", model: w.model };
 }
 
-// Requests with pictures go to the model chosen to look at them (the writer if none is set).
-async function ask<T>(brief: Brief, withTool: boolean, prompt: string, schema: z.ZodType<T>, pictures: Picture[] = []): Promise<T> {
-  const who = (pictures.length ? currentVision() : currentWriter()) ?? currentWriter();
-  if (!who) throw new WriterError("No hay ninguna IA conectada. Cargá una clave en Modelos.");
-  return askWith(who, [SYSTEM, ...contextBlocks(brief, withTool)], prompt, schema, pictures);
+// One request as a task, for the routes that had only `ask`: the same system blocks, no post-processing.
+function askTask<T>(brief: Brief, withTool: boolean, prompt: string, schema: z.ZodType<T>, pictures: Picture[] = []): WriterTask<T, T> {
+  return { system: [SYSTEM, ...contextBlocks(brief, withTool)], prompt, schema, finish: (x) => x, ...(pictures.length ? { pictures } : {}) };
 }
 
 // ── Writer tasks ────────────────────────────────────────────────────────────────────
@@ -288,8 +273,10 @@ export async function runTask<W, R>(t: WriterTask<W, R>): Promise<R> {
 
 // The exact text for claude.ai, with its size.
 export function taskPrompt<W, R>(t: WriterTask<W, R>): PromptOnly {
-  const prompt = assemblePrompt(t.system, t.prompt, t.schema);
-  return { prompt, chars: prompt.length };
+  const pictures = t.pictures ?? [];
+  const request = pictures.length ? `${attachNote(pictures.map((p) => p.label))}\n\n${t.prompt}` : t.prompt;
+  const prompt = assemblePrompt(t.system, request, t.schema);
+  return { prompt, chars: prompt.length, ...(pictures.length ? { attach: pictures.map((p) => p.label) } : {}) };
 }
 
 // A reply pasted from claude.ai, read tolerantly and checked with the task's own schema; errors name the field.
@@ -671,8 +658,8 @@ function numbered(lines: string[]): string {
   return lines.map((l, i) => `${i}. ${l}`).join("\n");
 }
 
-export function lyricIdeas(series: string, title: string, artist: string, lines: string[]): Promise<LyricIdeas> {
-  return ask(
+export function lyricIdeasTask(series: string, title: string, artist: string, lines: string[]) {
+  return askTask(
     lyricBrief(series),
     false,
     `This is a lyric video, not a story: the song's lines appear on a moving, organic colour background (soft colour fields that drift and swell with the beat), and some words stand out bigger.
@@ -698,25 +685,27 @@ const TRANSLATE_INTO: Record<Exclude<SecondLanguage, "otro">, string> = {
 
 // The smaller line under each lyric line: its romanization, or a translation into the language asked for ("otro":
 // the one the person typed).
-export async function secondLines(
+export function secondLinesTask(
   series: string,
   lines: string[],
   mode: "romanize" | "translate",
   language: SecondLanguage = "es",
   other = "",
-): Promise<{ lines: string[]; note: string }> {
+): WriterTask<z.infer<typeof SecondLinesSchema>, { lines: string[]; note: string }> {
   const into = language === "otro" ? other.trim() || "Spanish" : TRANSLATE_INTO[language];
   const task =
     mode === "romanize"
       ? "Romanize each line: Japanese in Hepburn romaji (spaces between words), Korean in Revised Romanization, anything already in Latin letters (Spanish, Guaraní…) copied as is. Keep the meaning out; only the sound."
       : `Translate each line into ${into}. A line already in that language is copied unchanged. Keep names and the feeling. One line per lyric line, in the same order. In the note, in Spanish, name the lines you are least sure of.`;
-  const result = await ask(lyricBrief(series), false, `Song lyrics, numbered from 0:\n${numbered(lines)}\n\n${task}`, SecondLinesSchema);
-  return { lines: lines.map((_, i) => result.lines[i] ?? ""), note: result.note };
+  return {
+    ...askTask(lyricBrief(series), false, `Song lyrics, numbered from 0:\n${numbered(lines)}\n\n${task}`, SecondLinesSchema),
+    finish: (result) => ({ lines: lines.map((_, i) => result.lines[i] ?? ""), note: result.note }),
+  };
 }
 
 // A few graphics timed to lyric lines. The app draws the motif; the person can paste a picture later.
-export function lyricElements(series: string, title: string, artist: string, lines: string[]): Promise<LyricElements> {
-  return ask(
+export function lyricElementsTask(series: string, title: string, artist: string, lines: string[]) {
+  return askTask(
     lyricBrief(series),
     false,
     `This is a lyric video. The app draws a few simple graphics over the moving background, each timed to one lyric line. It can draw only these motifs: word, circle, ring, star, heart, note. Motions: enter (it arrives), pulse (it beats in place), hold (it stays still), leave (it drifts away). Places: top, left, right. Do not describe scenes, people, cameras or HTML. No show names, no real people.
@@ -730,15 +719,9 @@ Propose 3 to 6 graphics. For each: the line number, a label of one to three word
 }
 
 // The director's pass: plates for a code-drawn lyric video. Not a finished frame, and not one picture per line.
-export function lyricPlates(
-  series: string,
-  title: string,
-  artist: string,
-  lines: string[],
-  note: string,
-  current: { title: string; from: number; to: number; look: string; motif: string }[],
-): Promise<LyricPlatesDraft> {
-  return ask(
+type PlateNow = { title: string; from: number; to: number; look: string; motif: string };
+export function lyricPlatesTask(series: string, title: string, artist: string, lines: string[], note: string, current: PlateNow[]) {
+  return askTask(
     lyricBrief(series),
     false,
     `Plan the plates of a code-drawn music video. You are directing the edit. The app draws each plate: flat colours already chosen, maximalist type, the lyric lighting up on the sung word. You do not write shaders, prompts or image descriptions.
@@ -763,15 +746,9 @@ Plates already there: ${current.length ? current.map((plate) => `${plate.from}-$
 }
 
 // Background clips for a lyric video, written for the image/video tool the person uses (its profile goes along).
-export function backgroundPrompts(
-  series: string,
-  tool: string,
-  title: string,
-  lines: string[],
-  style: { palette: string[]; mood: string },
-  format: "vertical" | "horizontal",
-): Promise<BackgroundPrompts> {
-  return ask(
+type BackgroundArgs = [series: string, tool: string, title: string, lines: string[], style: { palette: string[]; mood: string }, format: "vertical" | "horizontal"];
+export function backgroundPromptsTask(...[series, tool, title, lines, style, format]: BackgroundArgs) {
+  return askTask(
     { ...lyricBrief(series), tool, format },
     true,
     `This is a lyric video: the song's lines are drawn on top of a moving background. Write prompts for background clips the person will make with the tool and loop under the song.
@@ -787,14 +764,9 @@ Rules: abstract and organic (light, fabric, water, smoke, paint, plants, sky), s
 }
 
 // Looks at an uploaded image (or a frame of a clip) against its shot: the moment, the cast, no text or logos.
-export function reviewPicture(
-  brief: Brief,
-  shot: { title: string; action: string; prompt: string; what: "image" | "clip" },
-  setups: { name: string; identity: string }[],
-  picture: string,
-  refs: Picture[],
-): Promise<ImageReview> {
-  return ask(
+type ReviewArgs = [brief: Brief, shot: { title: string; action: string; prompt: string; what: "image" | "clip" }, setups: { name: string; identity: string }[], picture: string, refs: Picture[]];
+export function reviewPictureTask(...[brief, shot, setups, picture, refs]: ReviewArgs) {
+  return askTask(
     brief,
     true,
     `Review the ${shot.what === "clip" ? "middle frame of the clip" : "image"} the person made for this shot, like a strict continuity supervisor.
@@ -810,8 +782,8 @@ ${refs.length ? "The approved reference images of the series' cast come first; t
 
 // E-commerce: a clean picture of the episode's product, made to cut out with the tool's background removal and
 // keep in the series' cast as its reference.
-export function productShot(brief: Brief): Promise<ProductShot> {
-  return ask(
+export function productShotTask(brief: Brief) {
+  return askTask(
     brief,
     true,
     `This episode's product: ${brief.product || "(see the series)"}
@@ -823,8 +795,8 @@ Write the prompt for one clean product picture the person will make with the too
 
 // One object changed in a shot's image with the tool's segments ("cambiá solo el yogur"). Never to cover or remove
 // a watermark: the route refuses that before it gets here.
-export function segmentEdit(brief: Brief, shot: Shot, note: string): Promise<SegmentEdit> {
-  return ask(
+export function segmentEditTask(brief: Brief, shot: Shot, note: string) {
+  return askTask(
     brief,
     true,
     `A shot's image already exists. The person wants to change only one thing in it, using the tool's segments (select one object or area, then describe the change).
@@ -840,12 +812,7 @@ Say what to select and write the edit prompt for that selection only. Keep chara
 
 // A reference sheet for the series' cast, made in the tool before any motion so faces and places never drift.
 // People: always invented adults, never a real person's likeness, never sexualized.
-export function referenceSheet(
-  series: string,
-  template: SheetTemplate,
-  details: Record<string, string>,
-  age: number,
-): Promise<Sheet> {
+export function referenceSheetTask(series: string, template: SheetTemplate, details: Record<string, string>, age: number) {
   const given = Object.entries(details)
     .map(([k, v]) => `- ${k}: ${v.trim() || "(empty: choose it)"}`)
     .join("\n");
@@ -875,7 +842,7 @@ ${given}
 
 The sheet prompt: 16:9 grid of six panels, no people, no text. Panel 1: wide exterior. Panel 2: the hero angle, where most scenes are shot, at eye or seated height. Panel 3: the reverse angle. Panels 4 and 5: close details that will show in shots. Panel 6: the view out (a window, the street, the door). The same light in every panel, with where it comes from. Realism: real wear, scuffs, dust, uneven surfaces.
 The views: each panel as a separate standalone prompt with the full description.`;
-  return ask({ ...lyricBrief(series), tool: "grok-imagine" }, true, task, SheetSchema);
+  return askTask({ ...lyricBrief(series), tool: "grok-imagine" }, true, task, SheetSchema);
 }
 
 // A motion-graphics explainer (software: how the app does something; e-commerce: the episode's product). Follows the
@@ -1075,15 +1042,12 @@ Propose the brand kit for the series' motion graphics: a background, a text colo
 
 // "Analizar un anuncio que funciona" (PLAYBOOK §3.2): the vision model tears a reference ad down into its structure.
 // The picture goes only to the model that looks at pictures, for this request; the series keeps the written teardown.
-export function teardownAd(seriesId: string | null, picture: string, note: string): Promise<ReferenceWire> {
-  const who = currentVision() ?? currentWriter();
-  if (!who) throw new WriterError("No hay ninguna IA conectada. Cargá una clave en Modelos.");
+export function teardownTask(seriesId: string | null, picture: string, note: string): WriterTask<ReferenceWire, ReferenceWire> {
   const series = seriesId ? getSeries(seriesId) : null;
   const system = [SYSTEM, ...(series ? contextBlocks({ ...EMPTY_BRIEF, series: series.id }, false, { allScreens: true, hookElements: false }) : [])];
-  return askWith(
-    who,
+  return {
     system,
-    `The picture above is a reference ad the person likes (a competitor's or anyone's). Tear it down for its STRUCTURE, following the playbook's §3.2 ("Borrow the structure, never the ad"). Its logo, product, photos, characters and lines will never be reused; only this written teardown is kept.
+    prompt: `The picture above is a reference ad the person likes (a competitor's or anyone's). Tear it down for its STRUCTURE, following the playbook's §3.2 ("Borrow the structure, never the ad"). Its logo, product, photos, characters and lines will never be reused; only this written teardown is kept.
 ${note.trim() ? `\nThe person's note about it: ${note.trim()}\n` : ""}
 Write every field in Spanish (Rioplatense, plain words), one short line each, except the copy fields, which quote the ad's own words exactly as printed (in their language).
 - title: a short name for this reference, by what it does (e.g. "Antes y después de un placard"), never the brand's name.
@@ -1093,9 +1057,10 @@ Write every field in Spanish (Rioplatense, plain words), one short line each, ex
 - angle: one of ${REFERENCE_ANGLES.filter((a) => a !== "other").join(", ")} (pain = pain relief, fear = fear or urgency, status = status or identity, ease = ease, curiosity, authority), or other. angleWhy: why, in one line.
 - borrow: up to 5 things worth borrowing, STRUCTURE ONLY (the reading order, where the hook sits, the kind of promise, the composition idea), each said so it fits ${series ? "this series and its products, built on its pains" : "any brand"}: never its words, picture, product, logo or people.
 - avoid: what in this ad we must not take: its own lines, product and photos, and anything that clashes with the playbook (invented proof, press or reviews; manufactured urgency or scarcity; fear, shame or guilt sold as the product; a named competitor; a real person's likeness).`,
-    ReferenceWireSchema,
-    [{ label: "The reference ad:", jpeg: picture }],
-  );
+    schema: ReferenceWireSchema,
+    finish: (x) => x,
+    pictures: [{ label: "The reference ad:", jpeg: picture }],
+  };
 }
 
 // "Que la IA las nombre" (Pantallas en lote): the vision model names one real screenshot by its function and says what

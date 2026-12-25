@@ -8,6 +8,7 @@ import {
   estimateCost,
   falImageInput,
   falVideoInput,
+  imageAspectRatio,
   mediaProviderId,
   needsImage,
   parseModelTable,
@@ -95,4 +96,11 @@ test("fal: each model family gets its own field names", () => {
 
 test("an API model's id in the image picker names its provider", () => {
   assert.equal(mediaProviderId({ provider: "fal", model: "fal-ai/kling-video/o3/standard/image-to-video" }), "fal:fal-ai/kling-video/o3/standard/image-to-video");
+});
+
+test("square pictures ask each API for 1:1", () => {
+  assert.equal(imageAspectRatio("square"), "1:1");
+  assert.equal(imageAspectRatio("vertical"), "9:16");
+  assert.equal(falImageInput("fal-ai/flux/schnell", "x", "square").image_size, "square_hd");
+  assert.equal(falImageInput("fal-ai/nano-banana", "x", "square").aspect_ratio, "1:1");
 });

@@ -6,7 +6,7 @@ paths:
   - "server/tools/*.md"
   - "shared/{mediaModels,webModels,toolLengths,toolChecks,shotKit}.ts"
   - "src/lib/{shotKit,frames,savedPick}.ts"
-  - "src/components/{GenerateClip,MadeOutside,ShotKit,ConsistencyGuide,ToolBench}.tsx"
+  - "src/components/{GenerateClip,GenerateImage,MadeOutside,ShotKit,ConsistencyGuide,ToolBench}.tsx"
 ---
 
 # Images and clips by API or by hand, tool profiles, prompt testing
@@ -25,6 +25,10 @@ paths:
   frame of the clip before (`lastFrameDataUrl`). The story prompt is the one the person would copy (`speakingPrompt`
   when Grok says the line). Spend by the table is logged only when a result comes back (`SpendEntry` in
   shared/mediaModels.ts, `PROJECTS_DIR/.gastos-media.json`, Modelos → "Gasto en imágenes y clips por API").
+- "Generar la imagen" (`GenerateImage.tsx`, idea 80) in Imagen fija, Estáticos and metaphor scenes sends the prompt the
+  person would copy to an image API (`api.imageReady`: `/api/image` with `ready: true` uses `readyImagePrompt`, which
+  only adds the no-text and no-public-figures guardrails; aspect `square` for metaphors, `imageAspectRatio`) and hands
+  the file to the slot's own upload. Not for a metaphor with cast @refs (that needs Grok's references).
 - Clips made by hand on a website (idea 72): a tool profile may name its clip lengths ("Clip lengths: 4-15",
   `clipLengths` in `shared/toolLengths.ts`, `ToolInfo.lengths`); without one a tool keeps Grok's 6/10/15. The board
   writer's length rule (`lengthRule`), `describeBrief`, `snapSeconds(seconds, lengths)`, the shot's length control and

@@ -29,6 +29,7 @@ import { ads as adsApi, adsFileUrl, api } from "../../lib/api.ts";
 import { copyText, download, loadImage } from "../../lib/files.ts";
 import { canvasBlob, drawStill, layoutOnly, previewKey, readStillPicture } from "../../lib/stillDraw.ts";
 import { Button, Field, Notice, Segmented, Spinner, inputClass } from "../ui.tsx";
+import { GenerateImage } from "../GenerateImage.tsx";
 import { AlignField, FitField, KeepOutField, PlacementField, useBrandFontsReady, VariantStrip } from "../StillControls.tsx";
 import { LevelChip } from "./pieces.tsx";
 import { message } from "../../lib/text.ts";
@@ -425,6 +426,7 @@ function StaticRow({
             )}
             <Segmented value={format} onChange={setFormat} options={STILL_FORMATS.map((f) => ({ value: f, label: f.replace("x", ":") }))} />
           </div>
+          <GenerateImage prompt={prompt} aspect="vertical" fileName={`${hook.id}-imagen`} onFile={(f) => onUpload(f)} />
           <Button variant="ghost" className="px-2 py-0.5 text-xs" onClick={() => setOpen((o) => !o)}>
             {open ? "Ocultar las variantes de texto" : `Variantes de texto (${variants.length})`}
           </Button>
