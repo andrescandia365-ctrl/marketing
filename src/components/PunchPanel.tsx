@@ -6,6 +6,7 @@ import type { PromptOnly } from "../../shared/handoff.ts";
 import { PUNCH_HINT, PUNCH_LABEL, type PunchOption } from "../../shared/punch.ts";
 import { ClaudeHandoff } from "./ClaudeHandoff.tsx";
 import { Button, Notice, Spinner } from "./ui.tsx";
+import { message } from "../lib/text.ts";
 
 type Props = {
   load: (reply?: string) => Promise<{ options: PunchOption[]; demo?: boolean }>;
@@ -28,7 +29,7 @@ export function PunchPanel({ load, prompt, onUse, onClose }: Props) {
       setOptions(r.options);
       setDemo(Boolean(r.demo));
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(message(e));
     } finally {
       setBusy(false);
     }

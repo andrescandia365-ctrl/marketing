@@ -3,7 +3,7 @@
 // K-weighted integrated loudness, with gating) with peaks kept under -1.5 dBFS.
 import type { MotionMood } from "../../shared/motion.ts";
 import { ROOM_DIP, levelGain, median, roomWindows, sampleShape } from "../../shared/sound.ts";
-import { mulberry32 } from "./motion.ts";
+import { mulberry32 } from "../../shared/seeded.ts";
 
 const SR = 48000;
 export const TARGET_LUFS = -14;

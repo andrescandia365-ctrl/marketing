@@ -121,14 +121,3 @@ export async function buildLipSyncKit(k: { shotIndex: number; title: string; sec
   ];
   return { zip: new Blob([storeZip(files) as BlobPart], { type: "application/zip" }), name: `${folder}.zip` };
 }
-
-export function downloadBlob(blob: Blob, name: string) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
-}

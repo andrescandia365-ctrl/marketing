@@ -13,19 +13,20 @@ import { api } from "../lib/api.ts";
 import { pulseNote, type LyricPulse } from "../../shared/lyricPulse.ts";
 import { actNote } from "../../shared/lyricAct.ts";
 import { renderLyricVideo } from "../lib/lyricRender.ts";
-import { download, slug } from "../lib/markdown.ts";
-import { CopyButton } from "./ScriptView.tsx";
-import type { RenderResult } from "../lib/render.ts";
+import { slug } from "../lib/markdown.ts";
+import { CopyButton } from "./CopyButton.tsx";
+import type { RenderResult } from "../lib/encode.ts";
 import type { AudioFile } from "./Audio.tsx";
 import { LyricPreview } from "./LyricPreview.tsx";
 import { Button, Field, Segmented, Spinner, inputClass } from "./ui.tsx";
 import { ClaudeHandoff, type Handoff } from "./ClaudeHandoff.tsx";
 import type { PromptOnly } from "../../shared/handoff.ts";
+import { message } from "../lib/text.ts";
+import { download } from "../lib/files.ts";
 
 // Background clips (Grok's or the person's own) play one after the other; each sits in a media slot of the project.
 export type BgClip = { slot: number; url: string; blob: Blob; name: string };
 export const MAX_CLIPS = 8;
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 // inputClass without its full width, for the small time fields.
 const smallInput = inputClass.replace("w-full", "");
 

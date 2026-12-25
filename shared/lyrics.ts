@@ -358,14 +358,52 @@ export function tapLines(texts: string[], seconds: string[], starts: number[], s
 export type HeardWord = { word: string; start: number; end: number };
 
 // Letters and digits only, lowercase and without accents, so "Ñandé," and "nande" compare equal.
-function letters(text: string): string[] {
+export function letters(text: string): string[] {
   return [
     ...text
       .normalize("NFKD")
-      .replace(/[̀-ͯ]/g, "")
+      .replace(/[\u0300-\u036f]/g, "")
       .toLowerCase()
       .replace(/[^\p{L}\p{N}]/gu, ""),
   ];
+}
+
+// Which heard letter each sung letter is: the longest run of letters both have in the same order (a longest common
+// subsequence, with a byte table of moves). -1 when it was not heard. Fine for a few thousand letters; past MAX_TABLE
+// the table gets too big and nothing is matched.
+const MAX_TABLE = 60_000_000;
+export function matchLetters(sung: string[], heard: string[]): Int32Array {
+  const n = sung.length;
+  const m = heard.length;
+  const match = new Int32Array(n).fill(-1);
+  if (!n || !m || n * m > MAX_TABLE) return match;
+  const moves = new Uint8Array((n + 1) * (m + 1));
+  let prev = new Uint16Array(m + 1);
+  let cur = new Uint16Array(m + 1);
+  for (let i = 1; i <= n; i++) {
+    for (let j = 1; j <= m; j++) {
+      const at = i * (m + 1) + j;
+      if (sung[i - 1] === heard[j - 1]) {
+        cur[j] = prev[j - 1] + 1;
+        moves[at] = 1;
+      } else if (prev[j] >= cur[j - 1]) {
+        cur[j] = prev[j];
+        moves[at] = 2;
+      } else {
+        cur[j] = cur[j - 1];
+        moves[at] = 3;
+      }
+    }
+    [prev, cur] = [cur, prev];
+    cur.fill(0);
+  }
+  for (let i = n, j = m; i > 0 && j > 0; ) {
+    const move = moves[i * (m + 1) + j];
+    if (move === 1) match[--i] = --j;
+    else if (move === 2) i--;
+    else j--;
+  }
+  return match;
 }
 
 // Synced automatically: the transcription's timed words are matched to the pasted lyrics letter by letter
@@ -389,41 +427,8 @@ export function alignLyrics(
   const lyricChars: { c: string; line: number; word: number }[] = [];
   lines.forEach((l, li) => l.words.forEach((w, wi) => letters(w.text).forEach((c) => lyricChars.push({ c, line: li, word: wi }))));
 
-  // Longest common subsequence of letters, with a byte table of moves (fine for a few thousand letters).
-  const n = lyricChars.length;
-  const m = heardChars.length;
-  const matchTime: (number | undefined)[] = new Array(n);
-  // Past this the table gets too big; the words are then spread evenly instead.
-  if (n && m && n * m <= 60_000_000) {
-    const moves = new Uint8Array((n + 1) * (m + 1));
-    let prev = new Uint16Array(m + 1);
-    let cur = new Uint16Array(m + 1);
-    for (let i = 1; i <= n; i++) {
-      for (let j = 1; j <= m; j++) {
-        if (lyricChars[i - 1].c === heardChars[j - 1].c) {
-          cur[j] = prev[j - 1] + 1;
-          moves[i * (m + 1) + j] = 1;
-        } else if (prev[j] >= cur[j - 1]) {
-          cur[j] = prev[j];
-          moves[i * (m + 1) + j] = 2;
-        } else {
-          cur[j] = cur[j - 1];
-          moves[i * (m + 1) + j] = 3;
-        }
-      }
-      [prev, cur] = [cur, prev];
-      cur.fill(0);
-    }
-    for (let i = n, j = m; i > 0 && j > 0; ) {
-      const move = moves[i * (m + 1) + j];
-      if (move === 1) {
-        matchTime[i - 1] = heardChars[j - 1].t;
-        i--;
-        j--;
-      } else if (move === 2) i--;
-      else j--;
-    }
-  }
+  // Past the matcher's size nothing is matched, and the words are then spread evenly.
+  const match = matchLetters(lyricChars.map((x) => x.c), heardChars.map((x) => x.c));
 
   // Each word's time: from its first to its last matched letter.
   type Slot = { line: number; word: number; start?: number; end?: number };
@@ -431,7 +436,7 @@ export function alignLyrics(
   lines.forEach((l, li) => l.words.forEach((_, wi) => slots.push({ line: li, word: wi })));
   const slotOf = new Map(slots.map((s, i) => [`${s.line}:${s.word}`, i]));
   lyricChars.forEach((ch, i) => {
-    const t = matchTime[i];
+    const t = heardChars[match[i]]?.t;
     if (t === undefined) return;
     const s = slots[slotOf.get(`${ch.line}:${ch.word}`)!];
     s.start = s.start === undefined ? t : Math.min(s.start, t);
@@ -488,12 +493,6 @@ export function alignLyrics(
     if (!l.words.length) return l;
     return { ...l, start: l.words[0].start, end: l.words[l.words.length - 1].end + 0.25 };
   });
-}
-
-// The line on screen at a time, or -1.
-export function lineAt(lines: LyricLine[], t: number): number {
-  for (let i = lines.length - 1; i >= 0; i--) if (t >= lines[i].start) return t < lines[i].end ? i : -1;
-  return -1;
 }
 
 export function markKeywords(lines: LyricLine[], keywords: { line: number; words: string[] }[]): LyricLine[] {

@@ -6,6 +6,7 @@
 import { useState } from "react";
 import { PROMPT_TEST_STEPS, type KitPicture, type KitVoice } from "../../shared/shotKit.ts";
 import type { ShotKitInput } from "../lib/shotKit.ts";
+import { download } from "../lib/files.ts";
 
 type Props = Omit<ShotKitInput, "voice" | "pictures" | "variant"> & {
   pictures: KitPicture[];
@@ -38,12 +39,12 @@ export function ShotKit(props: Props) {
       if (which === "lipsync") {
         if (!clip || !kit.voice) return;
         const pack = await lib.buildLipSyncKit({ shotIndex: kit.shotIndex, title: kit.title, seconds: kit.seconds, clip: clip.blob, clipName: clip.name, voice: kit.voice.blob });
-        lib.downloadBlob(pack.zip, pack.name);
+        download(pack.zip, pack.name);
         setDone(`Listo: ${pack.name}. Seguí los pasos de LEEME.txt.`);
         return;
       }
       const pack = await lib.buildShotKit(which === "B" ? { ...kit, videoPrompt: prepare(variant), variant: "B" } : kit);
-      lib.downloadBlob(pack.zip, pack.name);
+      download(pack.zip, pack.name);
       setDone(`Listo: ${pack.name} (${pack.files} archivos). Seguí los pasos de LEEME.txt.`);
     } catch (e) {
       setError(message(e, "No se pudo armar el kit."));

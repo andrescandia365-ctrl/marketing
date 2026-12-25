@@ -84,7 +84,6 @@ export function clipMoving(clip: ScreenClip, duration: number, lt: number, start
 // The picture a scene can play as a recording, and the element whose time starts it: the main picture of a hook, a
 // real screen, a zoom or callouts, or what a character presents.
 const VIDEO_MEDIA: readonly MotionScene["template"][] = ["hook", "screen", "zoom", "callouts"];
-export const VIDEO_TEMPLATES: readonly MotionScene["template"][] = [...VIDEO_MEDIA, "character"];
 export function videoAssetOf(scene: Pick<MotionScene, "template" | "asset" | "assetB">): { id: string; key: "media" | "prop" } | null {
   if (scene.template === "character") return scene.assetB ? { id: scene.assetB, key: "prop" } : null;
   // "Escenas metáfora": the clip Grok made from the picture plays in its place (when one was uploaded).

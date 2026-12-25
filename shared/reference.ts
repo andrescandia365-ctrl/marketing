@@ -4,6 +4,7 @@
 // "Referencias"; the picture itself is never stored, never reused and never sent to an image generator, and its
 // logo, product, photos and lines never appear in our work.
 import { z } from "zod";
+import { noAccents } from "./text.ts";
 
 export const REFERENCES = "Referencias";
 // The heading's reminder, read by the writer with the bible.
@@ -104,10 +105,7 @@ export function oneLine(s: unknown, max = 300): string {
 
 // The angle from the writer's words (Spanish or English, a label or a sentence).
 export function angleOf(s: string): ReferenceAngle {
-  const t = s
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "");
+  const t = noAccents(s.toLowerCase());
   if ((REFERENCE_ANGLES as readonly string[]).includes(t.trim())) return t.trim() as ReferenceAngle;
   if (/dolor|pain|relief|alivio/.test(t)) return "pain";
   if (/miedo|urgen|fear|scarc|escas|fomo/.test(t)) return "fear";
@@ -119,10 +117,7 @@ export function angleOf(s: string): ReferenceAngle {
 }
 
 export function imageStyleOf(s: string): ImageStyle {
-  const t = s
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "");
+  const t = noAccents(s.toLowerCase());
   if ((IMAGE_STYLES as readonly string[]).includes(t.trim())) return t.trim() as ImageStyle;
   if (/ugc|celular|phone|selfie|user.?generated/.test(t)) return "ugc";
   if (/ilustr|illustr|dibuj|drawn|cartoon|vector/.test(t)) return "illustration";
@@ -209,13 +204,7 @@ const ROWS: Row[] = [
   { key: "avoid", label: "Qué no tomar", list: true },
   { key: "note", label: "Nota" },
 ];
-const labelKey = (label: string) =>
-  label
-    .split(" (")[0]
-    .trim()
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "");
+const labelKey = (label: string) => noAccents(label.split(" (")[0].trim().toLowerCase());
 
 export function referencesToMarkdown(list: Reference[]): string {
   return list

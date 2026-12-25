@@ -7,6 +7,7 @@ import { ClaudeHandoff, type Handoff } from "../ClaudeHandoff.tsx";
 import { Button, Notice, Spinner, inputClass } from "../ui.tsx";
 import { LevelChip, Tag } from "./pieces.tsx";
 import { NO_LISTEN_KEY } from "../../../shared/noKey.ts";
+import { message } from "../../lib/text.ts";
 
 type Props = {
   series: string;
@@ -73,7 +74,7 @@ export function SourcesPanel({
     try {
       setImported(await onImportMetrics(await file.text()));
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(message(e));
     }
   }
 

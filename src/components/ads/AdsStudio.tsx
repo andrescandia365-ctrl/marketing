@@ -34,23 +34,23 @@ import { ads as adsApi, adsAsks, adsFileUrl, api, askPrompt, sendAsk } from "../
 import type { Handoff } from "../ClaudeHandoff.tsx";
 import { anyFilmed, pieceFilmed } from "../../../shared/adsFilmed.ts";
 import { concatPieces, renderAdWhole, renderPiece, type PieceLook, type PieceMedia } from "../../lib/adsRender.ts";
-import { blobToDataUrl, readImageFile } from "../../lib/files.ts";
+import { audioDuration, readImageFile, videoDuration } from "../../lib/files.ts";
 import type { AdSeed } from "../../../shared/adsFromExplainer.ts";
 import { emptyClipSlots, grokSequence, type ClipPresence } from "../../../shared/adsSequence.ts";
 import type { BulkPiece } from "../../../shared/adsBulk.ts";
 import { planApply, proposeNext, undoSkipNote, undoStatusPlan, undoVoicePlan, type NextPiece, type StatusChange, type VoiceChange } from "../../../shared/adsNext.ts";
 import type { PastedCopy } from "../../../shared/adsHandoff.ts";
-import { audioDuration } from "../Audio.tsx";
 import { Button, Lazy, Notice, Segmented, Spinner } from "../ui.tsx";
 import { BatchWizard, type Wizard } from "./BatchWizard.tsx";
 import { CombinePanel, type RenderProgress } from "./CombinePanel.tsx";
 import { HooksPanel } from "./HooksPanel.tsx";
 import { OfferForm } from "./OfferForm.tsx";
 import { PiecesPanel } from "./PiecesPanel.tsx";
-import { PieceCard, type PieceMediaState, type VoiceClip } from "./pieces.tsx";
+import { PieceCard } from "./pieces.tsx";
+import { ELEMENT_SETS, readMedia, savedMedia, type ElementSetId, type PieceMediaState, type VoiceClip } from "../../lib/adsMedia.ts";
 import type { MediaModelInfo } from "../../../shared/mediaModels.ts";
 import type { WebModel } from "../../../shared/webModels.ts";
-import { nextVoiceId, pieceOfUnit, renderKey, renderUnits, renderVoiceBlock, shouldBlockVoice, unitSuffix, voiceCachePlan, voiceNumber, readStoredVoices, type CachePlan, type StoredVoices, type VoiceCheckPiece } from "../../../shared/voiceVariants.ts";
+import { nextVoiceId, pieceOfUnit, renderKey, renderUnits, renderVoiceBlock, shouldBlockVoice, unitSuffix, voiceCachePlan, readStoredVoices, type CachePlan, type StoredVoices, type VoiceCheckPiece } from "../../../shared/voiceVariants.ts";
 import { HookElementsPanel } from "../HookElementsPanel.tsx";
 import { BulkUpload, useBulkQueue } from "./BulkUpload.tsx";
 import { RecordingList } from "./RecordingList.tsx";
@@ -62,6 +62,8 @@ import { SpeakerPanel } from "./SpeakerPanel.tsx";
 import { storyFonts } from "../../../shared/brandFonts.ts";
 import { lookPhrase } from "../../../shared/prompt.ts";
 import { AdLength } from "./AdLength.tsx";
+import { message } from "../../lib/text.ts";
+import { thousands } from "../../../shared/text.ts";
 
 // "Estáticos de la tanda" downloads only when opened (it brings the still renderer).
 const StaticsPanel = lazy(() => import("./StaticsPanel.tsx").then((m) => ({ default: m.StaticsPanel })));
@@ -93,8 +95,6 @@ type Props = {
   onSeries?: (series: SeriesInfo[]) => void;
 };
 
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
-const miles = (n: number) => Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 // The status route takes at most 200 ids. Aplicar sends one status, then the next: a save inside a save deadlocks.
 const STATUS_PAGE = 200;
 const findPieceIn = (state: AdsState | null, id: string): Piece | undefined => (state ? [...state.hooks, ...state.meats, ...state.ctas].find((p) => p.id === id) : undefined);
@@ -132,7 +132,6 @@ function applySummary(plan: { status: StatusChange[]; voices: VoiceChange[] }): 
   const bits = [approve ? `aprueba ${approve}` : "", archive ? `archiva ${archive}` : "", voices ? `ajusta las voces de ${voices}` : ""].filter(Boolean);
   return `${bits.join(" · ")}.`;
 }
-const byVoiceId = (a: { id: string }, b: { id: string }) => voiceNumber(a.id) - voiceNumber(b.id);
 
 function dropSessionPiece(map: Map<string, Blob>, pieceId: string) {
   for (const key of [...map.keys()]) {
@@ -160,16 +159,6 @@ const STAGE_LABEL: Record<RenderProgress["stage"], string> = {
   voices: "Generando voces",
   convert: "Convirtiendo voces",
 };
-
-function clipDuration(url: string): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const video = document.createElement("video");
-    video.preload = "metadata";
-    video.onloadedmetadata = () => resolve(video.duration);
-    video.onerror = () => reject(new Error("No se pudo leer ese video. Probá con un .mp4."));
-    video.src = url;
-  });
-}
 
 const SETTINGS_KEY = ADS_SETTINGS_KEY;
 type Settings = {
@@ -304,106 +293,9 @@ export function AdsStudio({ series, tools, imageProviders, videoModels, webModel
         setTranscription(v.transcription);
         setFolder(v.folder);
         setTab(offerFilled(v.state.offer) ? (v.state.hooks.length ? "hooks" : "sources") : "offer");
-        for (const [id, m] of Object.entries(v.state.media)) {
-          if (m.image) {
-            fetch(adsFileUrl(series.id, m.image))
-              .then((r) => r.blob())
-              .then(blobToDataUrl)
-              .then((image) => !cancel && setMedia((prev) => ({ ...prev, [id]: { ...prev[id], image } })))
-              .catch(() => undefined);
-          }
-          for (const kind of ["clip"] as const) {
-            const saved = m[kind];
-            if (!saved) continue;
-            fetch(adsFileUrl(series.id, saved.file))
-              .then((r) => r.blob())
-              .then((blob) => {
-                if (cancel) return;
-                const url = URL.createObjectURL(blob);
-                urls.current.push(url);
-                const from = "from" in saved ? saved.from : undefined;
-                setMedia((prev) => ({ ...prev, [id]: { ...prev[id], [kind]: { url, blob, name: saved.name, duration: saved.duration, ...(from !== undefined ? { from } : {}) } } }));
-              })
-              .catch(() => undefined);
-          }
-          if (m.voiceSeq || m.voices?.length) {
-            setMedia((prev) => ({ ...prev, [id]: { ...prev[id], voiceSeq: m.voiceSeq } }));
-          }
-          const voiceList = m.voices ?? [];
-          const singleVoice = voiceList.length === 1;
-          for (const saved of voiceList) {
-            fetch(adsFileUrl(series.id, saved.file))
-              .then((r) => r.blob())
-              .then((blob) => {
-                if (cancel) return;
-                const url = URL.createObjectURL(blob);
-                urls.current.push(url);
-                const entry: VoiceClip = { id: saved.id, url, blob, name: saved.name, duration: saved.seconds, ...(saved.cutOk ? { cutOk: true } : {}) };
-                setMedia((prev) => {
-                  const cur = prev[id] ?? {};
-                  const voices = [...(cur.voices ?? [])];
-                  const at = voices.findIndex((v) => v.id === saved.id);
-                  if (at >= 0) voices[at] = entry;
-                  else voices.push(entry);
-                  voices.sort(byVoiceId);
-                  const next: PieceMediaState = { ...cur, voices, voiceSeq: m.voiceSeq ?? cur.voiceSeq };
-                  if (singleVoice) next.voice = { url, blob, name: saved.name, duration: saved.seconds };
-                  else delete next.voice;
-                  return { ...prev, [id]: next };
-                });
-              })
-              .catch(() => undefined);
-          }
-          for (const el of ["e1", "e2", "e3"] as const) {
-            const slot = m.elements?.[el];
-            if (!slot) continue;
-            if (slot.image) {
-              fetch(adsFileUrl(series.id, slot.image))
-                .then((r) => r.blob())
-                .then(blobToDataUrl)
-                .then((image) => {
-                  if (cancel) return;
-                  setMedia((prev) => {
-                    const cur = prev[id] ?? {};
-                    return { ...prev, [id]: { ...cur, elements: { ...cur.elements, [el]: { ...cur.elements?.[el], image } } } };
-                  });
-                })
-                .catch(() => undefined);
-            }
-            if (slot.clip) {
-              const saved = slot.clip;
-              fetch(adsFileUrl(series.id, saved.file))
-                .then((r) => r.blob())
-                .then((blob) => {
-                  if (cancel) return;
-                  const url = URL.createObjectURL(blob);
-                  urls.current.push(url);
-                  setMedia((prev) => {
-                    const cur = prev[id] ?? {};
-                    return { ...prev, [id]: { ...cur, elements: { ...cur.elements, [el]: { ...cur.elements?.[el], clip: { url, blob, name: saved.name, duration: saved.duration, from: saved.from } } } } };
-                  });
-                })
-                .catch(() => undefined);
-            }
-          }
-          (m.clips ?? []).forEach((saved, index) => {
-            if (!saved) return;
-            fetch(adsFileUrl(series.id, saved.file))
-              .then((r) => r.blob())
-              .then((blob) => {
-                if (cancel) return;
-                const url = URL.createObjectURL(blob);
-                urls.current.push(url);
-                setMedia((prev) => {
-                  const clips = [...(prev[id]?.clips ?? [])];
-                  while (clips.length <= index) clips.push(null);
-                  clips[index] = { url, blob, name: saved.name, duration: saved.duration, from: saved.from };
-                  return { ...prev, [id]: { ...prev[id], clips } };
-                });
-              })
-              .catch(() => undefined);
-          });
-        }
+        // A replaced file keeps its name, so each opening asks for it anew.
+        const opened = Date.now();
+        setMedia(savedMedia(v.state, (file) => `${adsFileUrl(series.id, file)}?v=${opened}`));
       })
       .catch((e) => !cancel && setError(message(e)));
     return () => {
@@ -478,7 +370,7 @@ export function AdsStudio({ series, tools, imageProviders, videoModels, webModel
 
   const setPieceMedia = (id: string, patch: Partial<PieceMediaState>) => setMedia((prev) => ({ ...prev, [id]: { ...prev[id], ...patch } }));
 
-  async function putImage(piece: Piece, file: Blob, element?: "e1" | "e2" | "e3") {
+  async function putImage(piece: Piece, file: Blob, element?: ElementSetId) {
     const image = await readImageFile(file instanceof File ? file : new File([file], "imagen.png", { type: file.type || "image/png" }));
     if (element) {
       setMedia((prev) => {
@@ -499,25 +391,25 @@ export function AdsStudio({ series, tools, imageProviders, videoModels, webModel
     }
   }
 
-  async function putClip(piece: Piece, file: Blob, index?: number, element?: "e1" | "e2" | "e3", filmed = false) {
+  async function putClip(piece: Piece, file: Blob, index?: number, element?: ElementSetId, filmed = false) {
     if (!file.type.startsWith("video/")) throw new Error("Ese archivo no es un video.");
     const url = URL.createObjectURL(file);
     const name = file instanceof File ? file.name : "clip.mp4";
     try {
-      const duration = await clipDuration(url);
+      const duration = await videoDuration(url);
       urls.current.push(url);
       if (element) {
         setMedia((prev) => {
           const cur = prev[piece.id] ?? {};
-          return { ...prev, [piece.id]: { ...cur, error: undefined, elements: { ...cur.elements, [element]: { ...cur.elements?.[element], clip: { url, blob: file, name, duration, from: 0 } } } } };
+          return { ...prev, [piece.id]: { ...cur, error: undefined, elements: { ...cur.elements, [element]: { ...cur.elements?.[element], clip: { url, name, duration, from: 0 } } } } };
         });
       } else if (index === undefined) {
-        setPieceMedia(piece.id, { clip: { url, blob: file, name, duration }, error: undefined });
+        setPieceMedia(piece.id, { clip: { url, name, duration }, error: undefined });
       } else {
         setMedia((prev) => {
           const clips = [...(prev[piece.id]?.clips ?? [])];
           while (clips.length <= index) clips.push(null);
-          clips[index] = { url, blob: file, name, duration, from: 0 };
+          clips[index] = { url, name, duration, from: 0 };
           return { ...prev, [piece.id]: { ...prev[piece.id], clips, error: undefined } };
         });
       }
@@ -538,7 +430,7 @@ export function AdsStudio({ series, tools, imageProviders, videoModels, webModel
     }
   }
 
-  async function putBulk(job: { pieceId: string; image: boolean; index: number | null; file: File; element?: "e1" | "e2" | "e3"; filmed?: boolean }) {
+  async function putBulk(job: { pieceId: string; image: boolean; index: number | null; file: File; element?: ElementSetId; filmed?: boolean }) {
     const piece = findPieceIn(stateRef.current, job.pieceId);
     if (!piece) throw new Error("No encontré la pieza.");
     if (job.element) {
@@ -606,15 +498,10 @@ export function AdsStudio({ series, tools, imageProviders, videoModels, webModel
     setMedia((prev) => {
       const cur = prev[piece.id] ?? {};
       const voices: VoiceClip[] = (saved?.voices ?? []).flatMap((v) => {
-        const local = (cur.voices ?? []).find((x) => x.id === v.id);
-        const src = v.id === vid ? { url, blob: file } : local;
-        if (!src?.url) return [];
-        return [{ id: v.id, url: src.url, blob: src.blob, name: v.name, duration: v.seconds, ...(v.cutOk ? { cutOk: true as const } : {}) }];
+        const from = v.id === vid ? url : (cur.voices ?? []).find((x) => x.id === v.id)?.url;
+        return from ? [{ id: v.id, url: from, name: v.name, duration: v.seconds, ...(v.cutOk ? { cutOk: true as const } : {}) }] : [];
       });
-      const next: PieceMediaState = { ...cur, voices, voiceSeq: saved?.voiceSeq, voiceLoading: false, error: undefined };
-      if (voices.length === 1) next.voice = { url: voices[0].url, blob: voices[0].blob, name: voices[0].name, duration: voices[0].duration };
-      else delete next.voice;
-      return { ...prev, [piece.id]: next };
+      return { ...prev, [piece.id]: { ...cur, voices, voiceSeq: saved?.voiceSeq, voiceLoading: false, error: undefined } };
     });
     const afterIds = (saved?.voices ?? []).map((v) => v.id);
     voiceLists.current.set(piece.id, afterIds);
@@ -718,10 +605,7 @@ export function AdsStudio({ series, tools, imageProviders, videoModels, webModel
       setMedia((prev) => {
         const cur = prev[piece.id];
         if (!cur) return prev;
-        const voices = (cur.voices ?? []).map((v) => (v.id === vid ? { ...v, name: saved.name } : v));
-        const next: PieceMediaState = { ...cur, voices };
-        if (voices.length === 1 && next.voice) next.voice = { ...next.voice, name: saved.name };
-        return { ...prev, [piece.id]: next };
+        return { ...prev, [piece.id]: { ...cur, voices: (cur.voices ?? []).map((v) => (v.id === vid ? { ...v, name: saved.name } : v)) } };
       });
     } catch (e) {
       setPieceMedia(piece.id, { error: message(e) });
@@ -753,18 +637,14 @@ export function AdsStudio({ series, tools, imageProviders, videoModels, webModel
         const cur = prev[piece.id] ?? {};
         const gone = (cur.voices ?? []).find((v) => v.id === vid);
         if (gone) URL.revokeObjectURL(gone.url);
-        const voices = (cur.voices ?? []).filter((v) => v.id !== vid);
-        const next: PieceMediaState = { ...cur, voices, voiceSeq: r.state.media[piece.id]?.voiceSeq };
-        if (voices.length === 1) next.voice = { url: voices[0].url, blob: voices[0].blob, name: voices[0].name, duration: voices[0].duration };
-        else delete next.voice;
-        return { ...prev, [piece.id]: next };
+        return { ...prev, [piece.id]: { ...cur, voices: (cur.voices ?? []).filter((v) => v.id !== vid), voiceSeq: r.state.media[piece.id]?.voiceSeq } };
       });
     } catch (e) {
       setPieceMedia(piece.id, { error: message(e) });
     }
   }
 
-  async function removeMedia(piece: Piece, kind: "image" | "clip" | "voice", index?: number) {
+  async function removeMedia(piece: Piece, kind: "image" | "clip", index?: number) {
     setMedia((prev) => {
       const next = { ...prev[piece.id] };
       if (kind === "clip" && index !== undefined) {
@@ -927,7 +807,7 @@ export function AdsStudio({ series, tools, imageProviders, videoModels, webModel
         state?.metrics.length
           ? (proposal.lines.find((l) => l.id === piece.id) ?? {
               verdict: "sin datos suficientes",
-              why: `${piece.id} sin datos suficientes: 0 impresiones (hacen falta ${miles(minImpressions)}).`,
+              why: `${piece.id} sin datos suficientes: 0 impresiones (hacen falta ${thousands(minImpressions)}).`,
             })
           : undefined
       }
@@ -945,7 +825,7 @@ export function AdsStudio({ series, tools, imageProviders, videoModels, webModel
           tool={tools.find((t) => t.id === toolId)}
           format={settings.format}
           hasClip={Boolean(media[piece.id]?.clip) || Boolean(media[piece.id]?.clips?.some(Boolean))}
-          hasVoice={Boolean(media[piece.id]?.voice) || (media[piece.id]?.voices?.length ?? 0) > 0}
+          hasVoice={(media[piece.id]?.voices?.length ?? 0) > 0}
           onSave={async (speaker) => {
             const r = await act("patch", () => adsApi.patchPiece(series.id, piece.id, { speaker }));
             if (r) dropSessionPiece(renders.current, piece.id);
@@ -1235,23 +1115,23 @@ export function AdsStudio({ series, tools, imageProviders, videoModels, webModel
   // An explainer's clip plays from its in point and carries its own words (nothing drawn on top).
   // A character's clip ("Que lo diga un personaje") plays from the speaker's in point, muted when the piece's own voice
   // says the line instead.
-  const shotMedia = (id: string, voiceId?: string, element?: string): PieceMedia => {
+  const shotMedia = async (id: string, voiceId?: string, element?: string): Promise<PieceMedia> => {
     const saved = state?.media[id]?.clip;
     const speaker = findPieceIn(state, id)?.speaker;
-    const talks = speaker?.sound === "clip";
-    const locals = media[id]?.voices ?? [];
-    const multi = (state?.media[id]?.voices?.length ?? 0) > 1;
+    const set = ELEMENT_SETS.find((e) => e === element);
+    const slot = set && media[id]?.elements?.[set];
+    const voices = media[id]?.voices ?? [];
+    const several = (state?.media[id]?.voices?.length ?? 0) > 1;
     // The character's own clip already says the line. The piece voice would say it again.
-    const voiceBlob = talks ? undefined : multi && voiceId ? locals.find((v) => v.id === voiceId)?.blob : locals.length === 1 ? locals[0].blob : media[id]?.voice?.blob;
-    const slot = element === "e1" || element === "e2" || element === "e3" ? media[id]?.elements?.[element] : undefined;
+    const voice = speaker?.sound === "clip" ? undefined : several && voiceId ? voices.find((v) => v.id === voiceId) : voices.length === 1 ? voices[0] : undefined;
     // "Lo grabé yo": no notice, and the clip fills the screen (shared/adsFilmed.ts).
-    const filmed = pieceFilmed(state?.media[id], findPieceIn(state, id)?.seconds ?? 0, element === "e1" || element === "e2" || element === "e3" ? element : undefined);
+    const filmed = pieceFilmed(state?.media[id], findPieceIn(state, id)?.seconds ?? 0, set);
     if (element) {
       return {
         filmed,
         image: slot?.image ?? media[id]?.image,
-        clip: slot?.clip?.blob,
-        voice: voiceBlob,
+        clip: await readMedia(slot?.clip),
+        voice: await readMedia(voice),
         clipFrom: slot?.clip?.from ?? 0,
         finished: false,
         clips: [],
@@ -1261,11 +1141,11 @@ export function AdsStudio({ series, tools, imageProviders, videoModels, webModel
     return {
       filmed,
       image: media[id]?.image,
-      clip: media[id]?.clip?.blob,
-      voice: voiceBlob,
+      clip: await readMedia(media[id]?.clip),
+      voice: await readMedia(voice),
       clipFrom: saved?.from ?? speaker?.from ?? 0,
       finished: Boolean(saved?.explainer),
-      clips: (media[id]?.clips ?? []).map((c) => (c ? { blob: c.blob, from: c.from ?? 0 } : null)),
+      clips: await Promise.all((media[id]?.clips ?? []).map(async (c) => (c ? { blob: (await readMedia(c))!, from: c.from ?? 0 } : null))),
       ...(speaker && !saved?.explainer && { clipGain: speaker.sound === "voice" ? 0 : 1 }),
     };
   };
@@ -1307,7 +1187,7 @@ export function AdsStudio({ series, tools, imageProviders, videoModels, webModel
     }
     const block = shouldBlockVoice(variant, piece.seconds, false);
     if (block) throw new Error(block);
-    const result = await renderPiece(rendered, shotMedia(piece.id, vid, element), look(), () => undefined);
+    const result = await renderPiece(rendered, await shotMedia(piece.id, vid, element), look(), () => undefined);
     renders.current.set(key, result.blob);
     const up = await adsApi.uploadRender(series.id, piece.id, result.blob, vid, element);
     setState(up.state);
@@ -1349,7 +1229,8 @@ export function AdsStudio({ series, tools, imageProviders, videoModels, webModel
         return i === 0 && elementOf[0] ? pieceWithSet(found, elementOf[0]) : found;
       })
       .filter((p): p is Piece => Boolean(p));
-    return (await renderAdWhole(pieces, Object.fromEntries(parts.map((id, i) => [id, shotMedia(id, voiceOf[i], elementOf[i])])), look(), () => undefined)).blob;
+    const own = Object.fromEntries(await Promise.all(parts.map(async (id, i) => [id, await shotMedia(id, voiceOf[i], elementOf[i])] as const)));
+    return (await renderAdWhole(pieces, own, look(), () => undefined)).blob;
   }
 
   // "Probar un anuncio": the three pieces (cached or rendered now) cut together, to watch before a batch.

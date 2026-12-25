@@ -14,7 +14,6 @@ import {
   parseModelTable,
   parseSeconds,
   pickDuration,
-  splitProviderId,
   usesImage,
   xaiVideoBody,
 } from "../shared/mediaModels.ts";
@@ -95,12 +94,8 @@ test("fal: each model family gets its own field names", () => {
   assert.deepEqual(falImageInput("fal-ai/nano-banana", "p", "horizontal"), { prompt: "p", aspect_ratio: "16:9", num_images: 1, output_format: "png" });
 });
 
-test("provider ids round-trip, and anything else is not an API model", () => {
-  const id = mediaProviderId({ provider: "fal", model: "fal-ai/kling-video/o3/standard/image-to-video" });
-  assert.deepEqual(splitProviderId(id), { provider: "fal", model: "fal-ai/kling-video/o3/standard/image-to-video" });
-  assert.equal(splitProviderId("openai"), null);
-  assert.equal(splitProviderId("other:x"), null);
-  assert.equal(splitProviderId("xai:"), null);
+test("an API model's id in the image picker names its provider", () => {
+  assert.equal(mediaProviderId({ provider: "fal", model: "fal-ai/kling-video/o3/standard/image-to-video" }), "fal:fal-ai/kling-video/o3/standard/image-to-video");
 });
 
 test("square pictures ask each API for 1:1", () => {

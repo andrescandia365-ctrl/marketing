@@ -11,6 +11,7 @@ import { ads as adsApi, api } from "../../lib/api.ts";
 import { openChat } from "../../lib/chatHandoff.ts";
 import { ClaudeHandoff } from "../ClaudeHandoff.tsx";
 import { Button, Notice, Spinner, inputClass } from "../ui.tsx";
+import { message } from "../../lib/text.ts";
 
 type Props = {
   seriesId: string;
@@ -41,7 +42,7 @@ export function ProductCampaign({ seriesId, offer, cast, writer, onOffer, onCast
     try {
       await work();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(message(e));
     } finally {
       setBusy("");
     }

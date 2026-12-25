@@ -1,7 +1,7 @@
 // Projects are folders on this computer: proyectos/<id>/ holds project.json (the app's state), pieza.md,
 // one image and one clip per shot (toma-01-imagen.png, toma-01-clip.mp4…) and the rendered video. The person
 // can open, copy or back up the folder like any other; the app autosaves into it.
-import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { APP_SKETCH, SKETCH_BASE, appSketchFile } from "../shared/prompt.ts";
 import { isMetaphorSlot, metaphorFileBase } from "../shared/metaphor.ts";
@@ -122,6 +122,8 @@ async function write(project: ProjectFile) {
   const tmp = join(dir, ".project.json.tmp");
   await writeFile(tmp, JSON.stringify(project, null, 2), "utf8");
   await rename(tmp, join(dir, "project.json"));
+  // Two saves in the same instant can leave the same stamp on disk.
+  known.delete(project.id);
 }
 
 function stamp(date: Date): string {
@@ -173,91 +175,86 @@ export function projectTitle(state: SavedState): string {
   );
 }
 
-export async function listProjects(): Promise<ProjectSummary[]> {
+// What the lists need of a saved piece: its row in «Proyectos» (with its series and floor) and its card on the writers'
+// room board. `name` is its folder.
+type SavedPiece = { name: string; row: ProjectSummary; card: RoomCard | null };
+
+function savedPiece(name: string, p: ProjectFile): SavedPiece {
+  const state = p.state as SavedState & {
+    pieceBrief?: { series?: string; funnel?: string };
+    step?: string;
+    board?: { shots?: unknown[] };
+  };
+  const funnel = isFloor(state.pieceBrief?.funnel) ? state.pieceBrief.funnel : undefined;
+  const row: ProjectSummary = {
+    id: p.id,
+    title: projectTitle(state),
+    series: state.pieceBrief?.series ?? "",
+    step: state.step ?? "brief",
+    updatedAt: p.updatedAt,
+    shots: state.board?.shots?.length ?? 0,
+    hasVideo: Boolean(p.video || Object.keys(p.videos ?? {}).length),
+    ...(funnel ? { funnel } : {}),
+  };
+  let card: RoomCard | null = null;
+  try {
+    card = storyCard(p.id, p.updatedAt, state.story);
+  } catch {
+    // A story the room cannot read still shows in the list.
+  }
+  return { name, row, card };
+}
+
+// Every saved piece. «Proyectos», the room and each request to the writer go through all of them, so a project.json is
+// read and parsed again only when it changed on disk (by the app or by hand).
+const known = new Map<string, { stamp: string; piece: SavedPiece }>();
+async function savedPieces(): Promise<SavedPiece[]> {
   let names: string[];
   try {
     names = await readdir(PROJECTS_DIR);
   } catch {
     return [];
   }
-  const out: ProjectSummary[] = [];
-  for (const name of names) {
-    if (!ID.test(name)) continue;
-    try {
-      const p = await read(name);
-      const state = p.state as SavedState & {
-        menu?: unknown;
-        pieceBrief?: { series?: string; funnel?: string };
-        step?: string;
-        board?: { shots?: unknown[] };
-      };
-      const funnel = isFloor(state.pieceBrief?.funnel) ? state.pieceBrief.funnel : undefined;
-      out.push({
-        id: p.id,
-        title: projectTitle(state),
-        series: state.pieceBrief?.series ?? "",
-        step: state.step ?? "brief",
-        updatedAt: p.updatedAt,
-        shots: state.board?.shots?.length ?? 0,
-        hasVideo: Boolean(p.video || Object.keys(p.videos ?? {}).length),
-        ...(funnel ? { funnel } : {}),
-      });
-    } catch {
-      // A folder without a readable project.json is not a project; leave it alone.
-    }
-  }
-  return out.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  const pieces = await Promise.all(
+    names.filter((name) => ID.test(name)).map(async (name) => {
+      try {
+        const { mtimeMs, size } = await stat(join(PROJECTS_DIR, name, "project.json"));
+        const stamp = `${mtimeMs}:${size}`;
+        const had = known.get(name);
+        if (had?.stamp === stamp) return had.piece;
+        const piece = savedPiece(name, await read(name));
+        known.set(name, { stamp, piece });
+        return piece;
+      } catch {
+        // A folder without a readable project.json is not a project; leave it alone.
+        return null;
+      }
+    }),
+  );
+  return pieces.filter((p) => p !== null);
+}
+
+const newestFirst = (a: { updatedAt: string }, b: { updatedAt: string }) => b.updatedAt.localeCompare(a.updatedAt);
+
+export async function listProjects(): Promise<ProjectSummary[]> {
+  return (await savedPieces()).map((p) => p.row).sort(newestFirst);
 }
 
 export function getProject(id: string): Promise<ProjectFile> {
   return read(id);
 }
 
+// The other saved pieces of a series (the open one is left out).
+const otherPieces = async (seriesId: string, except: string) => (await savedPieces()).filter((p) => p.row.series === seriesId && p.name !== except);
+
 // How many saved pieces of a series sit on each floor. Stories, explainers and stills; a piece with no floor is not counted.
 export async function seriesFloorTally(seriesId: string, except = ""): Promise<FloorCounts> {
-  const floors: string[] = [];
-  let names: string[];
-  try {
-    names = await readdir(PROJECTS_DIR);
-  } catch {
-    return floorTally(floors);
-  }
-  for (const name of names) {
-    if (!ID.test(name) || name === except) continue;
-    try {
-      const p = await read(name);
-      const state = p.state as { pieceBrief?: { series?: string; funnel?: string } };
-      if (state.pieceBrief?.series !== seriesId) continue;
-      if (isFloor(state.pieceBrief.funnel)) floors.push(state.pieceBrief.funnel);
-    } catch {
-      // A folder without a readable project.json is not a piece.
-    }
-  }
-  return floorTally(floors);
+  return floorTally((await otherPieces(seriesId, except)).flatMap((p) => p.row.funnel ?? []));
 }
 
-// What earlier pieces of a series left on the writers' room board. The open piece is left out.
+// What earlier pieces of a series left on the writers' room board.
 export async function listRoom(seriesId: string, except = ""): Promise<RoomCard[]> {
-  let names: string[];
-  try {
-    names = await readdir(PROJECTS_DIR);
-  } catch {
-    return [];
-  }
-  const cards: RoomCard[] = [];
-  for (const name of names) {
-    if (!ID.test(name) || name === except) continue;
-    try {
-      const p = await read(name);
-      const state = p.state as { pieceBrief?: { series?: string }; story?: Parameters<typeof storyCard>[2] };
-      if (state.pieceBrief?.series !== seriesId) continue;
-      const card = storyCard(p.id, p.updatedAt, state.story);
-      if (card) cards.push(card);
-    } catch {
-      // A folder without a readable project.json is not a piece.
-    }
-  }
-  return cards.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  return (await otherPieces(seriesId, except)).flatMap((p) => p.card ?? []).sort(newestFirst);
 }
 
 export function saveState(id: string, state: Record<string, unknown>, markdown: string | undefined) {
@@ -444,11 +441,16 @@ export function removeMusic(id: string) {
   });
 }
 
-export async function readProjectFile(id: string, name: string): Promise<{ data: Buffer; type: string }> {
+// Where a file of a project folder is and what it holds (project.json is not served as a file).
+export function projectFile(id: string, name: string): { path: string; type: string } {
   if (!FILE.test(name) || name === "project.json") throw new ProjectError("Ese archivo no existe.");
-  const ext = name.split(".").pop() ?? "";
+  return { path: join(folder(id), name), type: TYPES[name.split(".").pop() ?? ""] ?? "application/octet-stream" };
+}
+
+export async function readProjectFile(id: string, name: string): Promise<{ data: Buffer; type: string }> {
+  const { path, type } = projectFile(id, name);
   try {
-    return { data: await readFile(join(folder(id), name)), type: TYPES[ext] ?? "application/octet-stream" };
+    return { data: await readFile(path), type };
   } catch {
     throw new ProjectError("Ese archivo no existe.");
   }

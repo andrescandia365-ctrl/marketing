@@ -15,7 +15,6 @@ import {
   slotName,
   videoSaveLine,
   webmContainer,
-  withSlotLine,
   type BulkFile,
   type BulkPiece,
 } from "../shared/adsBulk.ts";
@@ -84,10 +83,7 @@ test("an exported ad is not one meat clip, even with a series prefix or a Meta c
   }
 });
 
-test("the save line is appended once, and it is not how a prompt is built", () => {
-  assert.equal(withSlotLine("Look.", "Guardá el video como: H12.mp4"), "Look.\nGuardá el video como: H12.mp4");
-  assert.equal(withSlotLine("Look.\nGuardá el video como: H12.mp4\n", "Guardá el video como: H12.mp4"), "Look.\nGuardá el video como: H12.mp4");
-  assert.equal(withSlotLine("", "Guardá el video como: H12.mp4"), "Guardá el video como: H12.mp4");
+test("a longer meat's clips are named by their place, from 1", () => {
   assert.equal(slotName("M3", { count: 2, index: 0 }), "M3-c1");
   assert.equal(slotName("M3", { count: 2, index: 1 }), "M3-c2");
 });

@@ -17,6 +17,7 @@ import {
   type StillFormat,
   type TextStyleChoice,
 } from "../../shared/stillLayout.ts";
+import { loadImage } from "./files.ts";
 
 const fontCss = (f: FontSpec) => `${f.weight} ${f.size}px "${f.family}", system-ui, sans-serif`;
 
@@ -162,3 +163,15 @@ export function canvasBlob(canvas: HTMLCanvasElement, type: "png" | "jpg"): Prom
   );
 }
 
+// A picture uploaded for a still image: read, and refused when it is too small. `whole`: it is 9:16, so a 9:16 export
+// needs no bands around it.
+export async function readStillPicture(file: File): Promise<{ img: HTMLImageElement; whole: boolean }> {
+  const url = URL.createObjectURL(file);
+  const img = await loadImage(url);
+  const problem = !img ? "No se pudo leer esa imagen." : Math.min(img.naturalWidth, img.naturalHeight) < 400 ? "La imagen es muy chica: bajala de Grok en su tamaño completo." : "";
+  if (!img || problem) {
+    URL.revokeObjectURL(url);
+    throw new Error(problem);
+  }
+  return { img, whole: Math.abs(img.naturalHeight / img.naturalWidth - 16 / 9) <= 0.05 };
+}

@@ -1,4 +1,4 @@
-// Clipboard and file helpers for the copy-paste image workflow.
+// Clipboard and file helpers: what the person copies, uploads and downloads.
 
 export async function copyText(text: string): Promise<void> {
   try {
@@ -18,14 +18,20 @@ export async function copyText(text: string): Promise<void> {
   if (!ok) throw new Error("No se pudo copiar. Seleccioná el texto y copialo a mano.");
 }
 
+// Saves a file to the person's downloads.
+export function download(file: Blob, name: string) {
+  const url = URL.createObjectURL(file);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+export const downloadText = (text: string, name: string, type = "text/plain") => download(new Blob([text], { type: `${type};charset=utf-8` }), name);
+
 export function readImageFile(file: File): Promise<string> {
   if (!file.type.startsWith("image/")) return Promise.reject(new Error("Ese archivo no es una imagen."));
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(new Error("No se pudo leer ese archivo."));
-    reader.readAsDataURL(file);
-  });
+  return blobToDataUrl(file);
 }
 
 export function blobToDataUrl(blob: Blob): Promise<string> {
@@ -34,6 +40,35 @@ export function blobToDataUrl(blob: Blob): Promise<string> {
     reader.onload = () => resolve(String(reader.result));
     reader.onerror = () => reject(new Error("No se pudo leer ese archivo."));
     reader.readAsDataURL(blob);
+  });
+}
+
+// A picture by its address, or null when there is none or it cannot be read.
+export function loadImage(src: string | undefined): Promise<HTMLImageElement | null> {
+  if (!src) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
+// How long a sound lasts.
+export async function audioDuration(blob: Blob): Promise<number> {
+  const ctx = new OfflineAudioContext(1, 1, 44100);
+  const buffer = await ctx.decodeAudioData(await blob.arrayBuffer());
+  return buffer.duration;
+}
+
+// How long a video lasts, by its address.
+export function videoDuration(url: string): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const video = document.createElement("video");
+    video.preload = "metadata";
+    video.onloadedmetadata = () => resolve(video.duration);
+    video.onerror = () => reject(new Error("No se pudo leer ese video. Probá con un .mp4."));
+    video.src = url;
   });
 }
 

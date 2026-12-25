@@ -5,7 +5,7 @@ import type { LyricPiece } from "../../shared/lyrics.ts";
 import type { LyricPulse } from "../../shared/lyricPulse.ts";
 import type { MotionAsset } from "../lib/motion.ts";
 import { drawLyricFrame, loadLyricFonts, type Backdrop, type ElementGlyph } from "../lib/lyricRender.ts";
-import { mediaClock } from "../lib/playClock.ts";
+import { mediaClock, repaintGate } from "../lib/playClock.ts";
 import type { BgClip } from "./LyricVideoTab.tsx";
 
 export function LyricPreview({
@@ -58,12 +58,15 @@ export function LyricPreview({
   useEffect(() => {
     let frame = 0;
     const clock = mediaClock();
-    const draw = () => {
+    const paint = repaintGate();
+    const draw = (now: number) => {
       const canvas = canvasRef.current;
       const ctx = canvas?.getContext("2d");
-      if (canvas && ctx) {
-        const t = clock(audio.current);
-        const video = videoRef.current;
+      const t = clock(audio.current);
+      const video = videoRef.current;
+      // A background video keeps moving when the song stops.
+      const moving = Boolean(video) || audio.current?.paused === false;
+      if (canvas && ctx && paint(now, moving, [t, pieceRef.current, canvas.width])) {
         let bg: Backdrop = null;
         if (video && video.readyState >= 2) bg = { source: video, width: video.videoWidth, height: video.videoHeight };
         else if (bgImage) bg = { source: bgImage, width: bgImage.naturalWidth, height: bgImage.naturalHeight };

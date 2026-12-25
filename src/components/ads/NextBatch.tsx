@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { NextLine, NextProposal, VoiceLine } from "../../../shared/adsNext.ts";
 import { copyText } from "../../lib/files.ts";
 import { Button, Spinner } from "../ui.tsx";
+import { message } from "../../lib/text.ts";
 
 type Props = {
   hasMetrics: boolean;
@@ -65,7 +66,7 @@ export function NextBatch({
       setPaste("");
       setNote(`Pedido de ${id} copiado${demo ? ". Pegá la respuesta de claude.ai acá abajo." : "."}`);
     } catch (e) {
-      setNote(e instanceof Error ? e.message : String(e));
+      setNote(message(e));
     }
   }
 

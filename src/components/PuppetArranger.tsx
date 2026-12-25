@@ -5,10 +5,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PUPPET_ROLE_LABEL, PUPPET_VIEWS, type CastMember, type Puppet, type PuppetLayer } from "../../shared/series.ts";
 import { api, libraryFileUrl } from "../lib/api.ts";
-import { loadImage } from "../lib/motionProject.ts";
 import { buildPuppet, isAlternate, layerRects } from "../lib/puppet.ts";
 import { PuppetPreview } from "./PuppetPreview.tsx";
 import { Button, Spinner } from "./ui.tsx";
+import { message } from "../lib/text.ts";
+import { loadImage } from "../lib/files.ts";
 
 type Box = { x: number; y: number; w: number; h: number };
 type Drag = { kind: "move" | "size" | "pivot"; index: number; startX: number; startY: number; place: { x: number; y: number; w: number }; pivot: [number, number] };
@@ -224,7 +225,7 @@ export function PuppetArranger({
       );
       onSaved(next);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(message(e));
     } finally {
       setBusy(false);
     }

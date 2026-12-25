@@ -4,6 +4,9 @@ Lista de ideas que fueron saliendo. Se construyen solo con "go"; cada título di
 Cada idea dice de dónde salió y qué falta saber antes de hacerla.
 
 ## Construido
+- **Más liviana y más simple (24 Dic 2026, idea 82):** las mismas pantallas y los mismos videos, con menos trabajo por detrás. El render final tarda cerca de un tercio, Publicidad abre sin bajar los clips de la campaña, cada pantalla descarga menos, los pedidos a Claude son más chicos y lo que se repite se cobra como relectura. El código repetido quedó en un solo lugar y las notas del proyecto (`CLAUDE.md`), partidas por tema.
+- **Toda la app sin clave (16 Dic 2026, idea 81):** los 11 pedidos a la IA que todavía pedían clave también tienen el recuadro «Con claude.ai»; los que miran imágenes dicen cuáles adjuntar y en qué orden. Lo que un chat no puede hacer (generar voz, escuchar audio) dice qué hacer en su lugar.
+- **Lista para producir en Ubuntu (12 Dic 2026, idea 80):** `bash iniciar.sh --produccion` arma la app y la abre, `--acceso` la deja en el menú de aplicaciones; el render final encuentra el Chromium de Ubuntu, la app responde solo a tu compu y «Generar la imagen» por API llega a Imagen fija, Estáticos y las metáforas.
 - **Dropi, de producto a campaña y mesa de guionistas (1 Dic 2026, idea 79):** conexión con tu cuenta de Dropi por MCP (iniciás sesión en la página de Dropi; solo lectura salvo que lo cambies; cada cambio pide confirmación), «Consultar Dropi» en el Chat, «De producto a campaña» en Publicidad, «Afilar» (mesa de remates) en cada línea, mapa de la pieza con baches, lectura de mesa con las voces de la compu, y los hooks que ganan en Publicidad le llegan al guionista de historias.
 - **Voz en el Chat (28 Nov 2026, idea 78):** «🎤 Dictar» con el dictado del navegador y «🔊 Escuchar» / «Leer las respuestas en voz alta» con las voces de la computadora; gratis, sin clave de OpenAI.
 - **Hooks grabados por vos (28 Nov 2026, idea 77):** «Lo grabé yo (sin IA)» en cada clip de Publicidad y en la subida en lote; una pieza grabada sale sin «Imágenes ilustrativas», a pantalla completa y sin prompts de IA; «Lista para grabar» con lectura en pantalla grande.
@@ -524,6 +527,18 @@ las rutas locales (Modelos, marca desde la web) solo respondan a la app en esta 
   4. ¿Por cuál empezamos?
 - **Respuestas (4 Oct 2026):** 1, los dos (A y B); 2, A y B; 3, por toma. Falta el "go".
 - **Orden propuesto:** 40 (sin narrador) → 39 A y B (ElevenLabs) → 38 (sonido por toma) → 37 A y B (storyboard dibujado). Los tres primeros tocan la voz y el sonido, así que van juntos.
+
+### 82. Más liviana y más simple (24 Dic 2026) — **Construido**
+- **De dónde salió:** pediste revisar todo el proyecto, simplificar y optimizar. No se sacó ni cambió ninguna función.
+- **Render final:** un explicativo de 22 s pasó de 167 a 49 segundos, y uno de 40 s, de 204 a 63 (medido acá, en una compu de 4 núcleos). Ahora pintan varias pestañas a la vez; los cuadros son los mismos.
+- **Publicidad con 50 hooks grabados:** antes, al abrirla, el navegador bajaba todos los clips y las voces (116 archivos). Ahora pide solo lo que muestra y está lista en 1,6 segundos en vez de 4,9.
+- **Lo que descarga cada pantalla la primera vez:** Storyboard de 1.336 a 635 KB, Video de 1.117 a 494, Publicidad de 1.501 a 803, Explicativos de 1.503 a 910, Videos de letra de 1.283 a 671, la primera pantalla de 644 a 555.
+- **Vista previa:** con el video en pausa ya no se redibuja sin parar.
+- **Pedidos a Claude (menos gasto):** la serie va con lo que el escritor usa y sin los datos que solo lee la app; las pantallas reales van una sola vez (con 50 pantallas cargadas son unos 7.000 tokens menos por pedido), y volver a pedir sobre la misma pieza dentro de los cinco minutos (otra toma, otra línea para afilar) se cobra en su mayor parte como relectura.
+- **De paso, arreglado:** el Reloj perdía todas las palabras en las canciones largas (más de unas 2.800 letras); ahora aguanta lo mismo que la sincronización automática.
+- **Notas para Claude Code:** `CLAUDE.md` pasó de 93 a 7 KB; el detalle de cada tema está en `.claude/rules/` y se carga solo cuando se toca ese tema. No se borró nada, y una prueba avisa si una nota queda apuntando a un archivo que ya no existe.
+- **Cómo se comprobó:** las pruebas de siempre y el recorrido con el navegador, más la versión vieja y la nueva abiertas a la par: cuadro por cuadro en los explicativos (los dos formatos) y los videos de letra, control por control en Imagen fija, Explicativos, Editar serie y Publicidad.
+- **No probado:** el ahorro con la API de Claude de verdad (acá no hay clave): es la cuenta con los precios publicados. En Modelos → «Tokens por pedido», al pasar el mouse por la columna «Caché» se ve cuánto se leyó y cuánto se escribió.
 
 ### 81. Toda la app sin clave (16 Dic 2026) — **Construido**
 - **De dónde salió:** preguntaste si la app anda sin clave de API, como un armador de prompts, y dijiste que todo tiene que poder usarse así.

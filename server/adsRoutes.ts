@@ -85,7 +85,7 @@ import {
   ADS_DIR,
   AdsError,
   loadAds,
-  readAdsFile,
+  adsFile,
   removeBatchFolder,
   removePieceMedia,
   saveAdFile,
@@ -126,6 +126,7 @@ import {
 } from "./adsWriter.ts";
 import { getSeries } from "./series.ts";
 import { getProject, listProjectFiles, readProjectFile } from "./projects.ts";
+import { sendFile } from "./sendFile.ts";
 import { EXPLAINER_KINDS, EXPLAINER_VIDEO, explainerPiece, explainerVideos, fitClip } from "../shared/adsFromExplainer.ts";
 
 const demo = () => currentWriter() === null;
@@ -1271,10 +1272,8 @@ export function adsRoutes(app: Hono) {
     return c.json({ state, csv: file });
   });
 
-  app.get("/api/ads/:series/files/*", async (c) => {
-    const id = series(c);
-    const file = decodeURIComponent(c.req.path.replace(/^\/api\/ads\/[^/]+\/files\//, ""));
-    const { data, type } = await readAdsFile(id, file);
-    return c.body(new Uint8Array(data), 200, { "Content-Type": type, "Cache-Control": "no-cache" });
+  app.get("/api/ads/:series/files/*", (c) => {
+    const { path, type } = adsFile(series(c), decodeURIComponent(c.req.path.replace(/^\/api\/ads\/[^/]+\/files\//, "")));
+    return sendFile(c, path, type, new AdsError("Ese archivo no existe."));
   });
 }

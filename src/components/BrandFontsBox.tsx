@@ -5,6 +5,7 @@ import { FONT_LICENCE_NOTE, FONT_ROLES, FONT_ROLE_LABEL, FONT_WEIGHTS, editFontF
 import type { Brand } from "../../shared/series.ts";
 import { ensureFont, registerBrandFonts } from "../lib/fonts.ts";
 import { Spinner, inputClass } from "./ui.tsx";
+import { message } from "../lib/text.ts";
 
 export function BrandFontsBox({
   brand,
@@ -41,7 +42,7 @@ export function BrandFontsBox({
       try {
         await onUpload(file, { ...guessFontFace(file.name), role });
       } catch (e) {
-        failed.push(`${file.name}: ${e instanceof Error ? e.message : String(e)}`);
+        failed.push(`${file.name}: ${message(e)}`);
       }
     }
     setBusy("");
@@ -153,7 +154,7 @@ function FaceRow({ face, onEdit, onRemove }: { face: BrandFont; onEdit: (patch: 
           try {
             await onRemove();
           } catch (e) {
-            setError(e instanceof Error ? e.message : String(e));
+            setError(message(e));
             setRemoving(false);
           }
         }}

@@ -3,6 +3,7 @@
 // person picks one or none. Pure parts: the answer, the techniques, the sample and replacing the line.
 import { z } from "zod";
 import type { Story } from "./schema.ts";
+import { noAccents } from "./text.ts";
 
 export const PUNCH_TECHNIQUES = ["concreto", "tres", "giro", "exageracion", "callback", "contraste"] as const;
 export type PunchTechnique = (typeof PUNCH_TECHNIQUES)[number];
@@ -47,7 +48,7 @@ export function normalizePunch(wire: PunchWire, current: string): PunchOption[] 
     const text = strip(o.text);
     if (!text || seen.has(text.toLowerCase())) continue;
     seen.add(text.toLowerCase());
-    const t = o.technique.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+    const t = noAccents(o.technique.trim().toLowerCase());
     const technique = (PUNCH_TECHNIQUES as readonly string[]).find((k) => t.startsWith(k) || t.includes(k)) as PunchTechnique | undefined;
     out.push({ text, technique: technique ?? "concreto", why: strip(o.why) });
     if (out.length === 3) break;

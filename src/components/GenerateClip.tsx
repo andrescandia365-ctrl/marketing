@@ -5,25 +5,10 @@ import { useEffect, useRef, useState } from "react";
 import { costText, estimateCost, mediaProviderId, needsImage, pickDuration, usesImage, type MediaModelInfo } from "../../shared/mediaModels.ts";
 import { api } from "../lib/api.ts";
 import { Button, Spinner } from "./ui.tsx";
+import { message } from "../lib/text.ts";
+import { useSavedPick } from "../lib/savedPick.ts";
 
 const PICK_KEY = "generar-clip-modelo";
-
-function readPick(): string {
-  try {
-    return localStorage.getItem(PICK_KEY) ?? "";
-  } catch {
-    return "";
-  }
-}
-function savePick(id: string) {
-  try {
-    localStorage.setItem(PICK_KEY, id);
-  } catch {
-    /* private window: the pick is only for this page */
-  }
-}
-
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 type Props = {
   models: MediaModelInfo[] | undefined;
@@ -43,7 +28,7 @@ type Props = {
 export function GenerateClip({ models, prompt, seconds, aspect, start, blocked, defaultAudio = false, fileName, onFile }: Props) {
   const video = (models ?? []).filter((m) => m.kind === "video");
   const ready = video.filter((m) => m.available);
-  const [pick, setPick] = useState(readPick);
+  const [pick, setPick] = useSavedPick(PICK_KEY);
   const [audio, setAudio] = useState(defaultAudio);
   const [resolution, setResolution] = useState<"480p" | "720p">("480p");
   const [busy, setBusy] = useState(false);
@@ -109,10 +94,7 @@ export function GenerateClip({ models, prompt, seconds, aspect, start, blocked, 
         className="rounded border border-line bg-white px-1 py-0.5"
         value={mediaProviderId(model)}
         disabled={busy}
-        onChange={(e) => {
-          setPick(e.target.value);
-          savePick(e.target.value);
-        }}
+        onChange={(e) => setPick(e.target.value)}
         aria-label="Modelo de video"
       >
         {ready.map((m) => (

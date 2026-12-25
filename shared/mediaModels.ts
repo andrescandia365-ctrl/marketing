@@ -1,5 +1,6 @@
 // Image and video models called by API (server/media/modelos-api.md). Pure: the table is parsed here, and the
 // helpers that turn one request into a provider's own fields (lengths, aspect, inputs) live here so they are tested.
+import { pipeTable } from "./text.ts";
 
 export type MediaProvider = "xai" | "fal";
 export type MediaKind = "imagen" | "video";
@@ -41,35 +42,18 @@ export function parseSeconds(text: string): number[] {
   return [...new Set(list)].sort((x, y) => x - y);
 }
 
-const cells = (line: string) =>
-  line
-    .trim()
-    .replace(/^\|/, "")
-    .replace(/\|$/, "")
-    .split("|")
-    .map((c) => c.trim());
-
 // The first pipe table of the file whose header names "proveedor". Rows that do not read are skipped and listed.
 export function parseModelTable(md: string): { models: MediaModel[]; skipped: string[] } {
-  const lines = md.split("\n");
-  const start = lines.findIndex((l) => l.trim().startsWith("|") && /\bproveedor\b/i.test(l));
-  if (start < 0) return { models: [], skipped: [] };
-  const header = cells(lines[start]).map((h) => h.toLowerCase());
-  const col = (name: string) => header.indexOf(name);
   const models: MediaModel[] = [];
   const skipped: string[] = [];
-  for (const line of lines.slice(start + 1)) {
-    if (!line.trim().startsWith("|")) break;
-    const c = cells(line);
-    if (c.every((x) => /^:?-+:?$/.test(x) || x === "")) continue;
-    const get = (name: string) => (col(name) >= 0 ? (c[col(name)] ?? "") : "");
+  for (const { get, line } of pipeTable(md, "proveedor")) {
     const provider = get("proveedor").toLowerCase();
     const kind = get("tipo").toLowerCase();
     const unit = get("unidad").toLowerCase();
     const price = Number(get("precio").replace(",", "."));
     const model = get("modelo");
     if ((provider !== "xai" && provider !== "fal") || (kind !== "imagen" && kind !== "video") || !model || !(price >= 0) || (unit !== "imagen" && unit !== "segundo")) {
-      skipped.push(line.trim());
+      skipped.push(line);
       continue;
     }
     const entry: MediaModel = { provider, kind, model, label: get("nombre") || model, price, unit, tag: get("etiqueta") };
@@ -78,7 +62,7 @@ export function parseModelTable(md: string): { models: MediaModel[]; skipped: st
       entry.input = input === "texto" || input === "imagen" ? input : "ambas";
       entry.seconds = parseSeconds(get("segundos"));
       if (!entry.seconds.length) {
-        skipped.push(line.trim());
+        skipped.push(line);
         continue;
       }
     }
@@ -170,11 +154,22 @@ export function falImageInput(model: string, prompt: string, aspect: ImageAspect
 
 // The image-provider id the existing image picker uses for one API model: "xai:grok-imagine-image".
 export const mediaProviderId = (m: Pick<MediaModel, "provider" | "model">) => `${m.provider}:${m.model}`;
-export function splitProviderId(id: string): { provider: MediaProvider; model: string } | null {
-  const at = id.indexOf(":");
-  if (at < 0) return null;
-  const provider = id.slice(0, at);
-  if (provider !== "xai" && provider !== "fal") return null;
-  const model = id.slice(at + 1);
-  return model ? { provider, model } : null;
-}
+
+// What one generation cost, as the log keeps it (server/media/spend.ts).
+// where: "web" for what the person made by hand on a website and noted in the app ("Lo generé afuera"); missing on
+// API calls. project and slot say which clip it was for (a story's project id and "toma-03", or "ads:<series>" and a
+// piece's clip), so each slot can show what was made for it.
+export type SpendEntry = {
+  at: string;
+  provider: string;
+  model: string;
+  kind: "imagen" | "video";
+  seconds?: number;
+  usd: number;
+  where?: "web";
+  label?: string;
+  resolution?: string;
+  project?: string;
+  slot?: string;
+  count?: number;
+};

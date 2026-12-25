@@ -37,7 +37,7 @@ import {
   stretchText,
 } from "../shared/adsSequence.ts";
 import { PLAIN_VIDEO } from "../shared/prompt.ts";
-import { seedPieceId, starterPiece, starterScript, wordChunks } from "../shared/adsFromExplainer.ts";
+import { seedPieceId, starterPiece, starterScript } from "../shared/adsFromExplainer.ts";
 import { speakerFit, speakerIssues } from "../shared/adsSpeaker.ts";
 import { kineticAssemble, kineticHookSeconds, kineticLeave, readingNeed } from "../shared/motion.ts";
 
@@ -224,7 +224,6 @@ test("a kinetic hook stays readable, and a long meat becomes short explainer sce
   assert.equal(piece.durationMode, "manual");
   assert.equal(piece.target, 3);
   const meatText = Array.from({ length: 40 }, (_, i) => `w${i}`).join(" ");
-  assert.equal(wordChunks(meatText).length, 5);
   const meat = starterScript({ id: "M9", kind: "meat", text: meatText, onScreenText: "", seconds: 50 });
   assert.equal(meat.problem, meatText);
   assert.equal(meat.scenes.length, 20);

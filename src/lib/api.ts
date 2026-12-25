@@ -48,6 +48,7 @@ import type { PastedCopy } from "../../shared/adsHandoff.ts";
 import type { AdCombo, AdsState, Batch, HookStatic, ClipRecord, Cta, Hook, Meat, MeatFormat, NextUndo, Offer, PieceSpeaker, PieceStatus, RankedHook, ReviewFlag, CombineRules } from "../../shared/ads.ts";
 import type { BrandFont } from "../../shared/brandFonts.ts";
 import type { ElementSet, HookElement } from "../../shared/hookElements.ts";
+import { type SpendEntry } from "../../shared/mediaModels.ts";
 
 // Demucs on this computer (Modelos → Demucs).
 export type DemucsStatus = { ready: boolean; command: string; model: string; songs: number; envBin: boolean };
@@ -76,12 +77,18 @@ export type ProjectData = {
   updatedAt: string;
 };
 
+const said = (res: Response) => res.json().catch(() => ({ error: "El servidor no respondió. ¿Está andando?" }));
+// A refused request, as the person reads it.
+const failure = async (res: Response) => new Error((await said(res)).error ?? `Falló el pedido (${res.status}).`);
+async function answer<T>(res: Response): Promise<T> {
+  if (!res.ok) throw await failure(res);
+  return (await said(res)) as T;
+}
+
 // Uploads a file as the raw request body (images and clips can be large; no base64).
 async function upload<T>(path: string, body: Blob, type: string, method: "PUT" | "POST" = "PUT"): Promise<T> {
   const res = await fetch(path, { method, headers: { "Content-Type": type || "application/octet-stream" }, body });
-  const data = await res.json().catch(() => ({ error: "El servidor no respondió. ¿Está andando?" }));
-  if (!res.ok) throw new Error(data.error ?? `Falló el pedido (${res.status}).`);
-  return data as T;
+  return answer<T>(res);
 }
 
 const enc = encodeURIComponent;
@@ -103,9 +110,7 @@ async function call<T>(path: string, body?: unknown, method?: "PUT" | "PATCH" | 
     headers: body === undefined ? undefined : { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  const data = await res.json().catch(() => ({ error: "El servidor no respondió. ¿Está andando?" }));
-  if (!res.ok) throw new Error(data.error ?? `Falló el pedido (${res.status}).`);
-  return data as T;
+  return answer<T>(res);
 }
 
 type Demo = { demo: boolean; pasted?: boolean };
@@ -113,22 +118,6 @@ export type BenchView = {
   tools: { id: string; name: string; lines: ProfileLine[]; tests: ProfileTest[] }[];
   recent: { at: string; tool: string; line: string; verdict: "worked" | "failed"; note: string }[];
 };
-// One spend entry (server/media/spend.ts): an API call, or (where "web") something made by hand on a website.
-export type WebSpend = {
-  at: string;
-  provider: string;
-  model: string;
-  kind: "imagen" | "video";
-  seconds?: number;
-  usd: number;
-  where?: "web";
-  label?: string;
-  resolution?: string;
-  project?: string;
-  slot?: string;
-  count?: number;
-};
-
 // "Sin clave" (shared/handoff.ts): a writer request as data, so the same request can run on the writer, give the
 // prompt for claude.ai, or read a reply pasted from there.
 export type WriterAsk<T> = { path: string; body: Record<string, unknown>; result?: T };
@@ -208,7 +197,6 @@ export const askPrompt = (ask: WriterAsk<unknown>) => call<PromptOnly>(ask.path,
 // Publicidad's writer requests, for copy and paste with claude.ai ("Sin clave", shared/adsHandoff.ts). `part` is which
 // prompt of a request split in several; the prompt's answer says how many there are.
 type Parted = { part?: number; parts?: number };
-export type PartPrompt = PromptOnly & Parted & { keys?: string[] };
 type PieceBody = {
   levels: number[];
   count: number;
@@ -266,9 +254,7 @@ export const ads = {
     form.append("file", file, file.name);
     form.append("language", language);
     const res = await fetch(`/api/ads/${enc(series)}/clips`, { method: "POST", body: form });
-    const data = await res.json().catch(() => ({ error: "El servidor no respondió. ¿Está andando?" }));
-    if (!res.ok) throw new Error(data.error ?? `Falló el pedido (${res.status}).`);
-    return data as { state: AdsState; clip: ClipRecord } & Demo;
+    return answer<{ state: AdsState; clip: ClipRecord } & Demo>(res);
   },
   clipFromText: (series: string, name: string, transcript: string) =>
     call<{ state: AdsState; clip: ClipRecord } & Demo>(`/api/ads/${enc(series)}/clips/text`, { name, transcript }),
@@ -465,9 +451,7 @@ export const api = {
   exportProjectUrl: (id: string) => `/api/projects/${enc(id)}/export`,
   importProject: async (zip: Blob) => {
     const res = await fetch("/api/projects/import", { method: "POST", headers: { "Content-Type": "application/zip" }, body: zip });
-    const data = await res.json().catch(() => ({ error: "El servidor no respondió. ¿Está andando?" }));
-    if (!res.ok) throw new Error(data.error ?? `Falló el pedido (${res.status}).`);
-    return data as { id: string; files: number };
+    return answer<{ id: string; files: number }>(res);
   },
   uploadMedia: (id: string, index: number, kind: MediaKind, file: Blob, meta?: { name: string; duration: number }) =>
     upload<{ file: string }>(
@@ -500,11 +484,7 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ text, voice, language, emotion }),
     });
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({ error: "El servidor no respondió." }));
-      throw new Error(data.error ?? `Falló el pedido (${res.status}).`);
-    }
-    return res.blob();
+    return res.ok ? res.blob() : answer(res);
   },
   motionReview: (
     brief: Brief,
@@ -543,7 +523,7 @@ export const api = {
   efforts: (model: string) => call<{ efforts: string[] }>(`/api/settings/efforts?model=${enc(model)}`),
   testModel: (provider: string, model: string, vision: boolean) => call<{ result: string }>("/api/settings/test", { provider, model, vision }),
   usage: () => call<{ entries: UsageEntry[]; averages: KindAverage[] }>("/api/settings/usage"),
-  spend: () => call<{ week: number; month: number; webWeek: number; webMonth: number; recent: WebSpend[] }>("/api/settings/spend"),
+  spend: () => call<{ week: number; month: number; webWeek: number; webMonth: number; recent: SpendEntry[] }>("/api/settings/spend"),
   // "Charlar con Claude" (only answers from this computer) and the skills in skills/.
   chats: () => call<{ chats: ChatSummary[] }>("/api/chat"),
   // "Conexiones (MCP)": the person's own accounts (Dropi). The tokens stay on the server; only the status comes back.
@@ -565,10 +545,10 @@ export const api = {
   markTrial: (tool: string, line: number, verdict: "worked" | "failed", note: string) =>
     call<BenchView>(`/api/pruebas/${enc(tool)}/line`, { line, verdict, note }),
   // "Lo generé afuera": what the person made by hand on a website, noted under its slot (only answers from this computer).
-  webSpend: (project: string) => call<{ entries: WebSpend[] }>(`/api/settings/spend/web?project=${enc(project)}`),
+  webSpend: (project: string) => call<{ entries: SpendEntry[] }>(`/api/settings/spend/web?project=${enc(project)}`),
   noteWebSpend: (note: { model: string; seconds: number; count?: number; project: string; slot: string }) =>
-    call<{ entries: WebSpend[] }>("/api/settings/spend/web", note),
-  removeWebSpend: (at: string, slot: string, project: string) => call<{ entries: WebSpend[] }>("/api/settings/spend/web", { at, slot, project }, "DELETE"),
+    call<{ entries: SpendEntry[] }>("/api/settings/spend/web", note),
+  removeWebSpend: (at: string, slot: string, project: string) => call<{ entries: SpendEntry[] }>("/api/settings/spend/web", { at, slot, project }, "DELETE"),
   // "Fuentes propias de la marca": one font file per call; family, role, weight and style are optional (guessed).
   uploadBrandFont: (seriesId: string, file: File, face: { family?: string; role?: string; weight?: number; style?: string }) => {
     const q = new URLSearchParams({ name: file.name });
@@ -584,9 +564,7 @@ export const api = {
   readClock: async (id: string) => {
     const res = await fetch(`/api/projects/${enc(id)}/sync`);
     if (res.status === 404) return null;
-    const data = await res.json().catch(() => ({ error: "El servidor no respondió. ¿Está andando?" }));
-    if (!res.ok) throw new Error(data.error ?? `Falló el pedido (${res.status}).`);
-    return data as { sync: SyncDoc; qa: string };
+    return answer<{ sync: SyncDoc; qa: string }>(res);
   },
   buildClock: async (
     id: string,
@@ -601,9 +579,7 @@ export const api = {
     if (input.drums) form.append("drums", input.drums, "drums.wav");
     if (input.vocals) form.append("vocals", input.vocals, "vocals.wav");
     const res = await fetch(`/api/projects/${enc(id)}/sync`, { method: "POST", body: form });
-    const data = await res.json().catch(() => ({ error: "El servidor no respondió. ¿Está andando?" }));
-    if (!res.ok) throw new Error(data.error ?? `Falló el pedido (${res.status}).`);
-    return data as { sync: SyncDoc; qa: string };
+    return answer<{ sync: SyncDoc; qa: string }>(res);
   },
   critiqueClock: (id: string, brand: Brand) =>
     call<{
@@ -622,10 +598,8 @@ export const api = {
     form.append("seconds", JSON.stringify(seconds));
     form.append("language", language);
     const res = await fetch("/api/lyrics/sync", { method: "POST", body: form });
-    const data = await res.json().catch(() => ({ error: "El servidor no respondió. ¿Está andando?" }));
-    if (!res.ok) throw new Error(data.error ?? `Falló el pedido (${res.status}).`);
     // matched of total: the lyric words the transcription really heard.
-    return data as { lines: LyricLine[]; heard: number; matched: number; total: number };
+    return answer<{ lines: LyricLine[]; heard: number; matched: number; total: number }>(res);
   },
   // Each word's loudness on the vocal stem Demucs splits from the song (never the master); null where it is silent.
   lyricLevels: async (song: Blob, name: string, words: { start: number; end: number }[]) => {
@@ -633,9 +607,7 @@ export const api = {
     form.append("audio", song, name);
     form.append("words", JSON.stringify(words));
     const res = await fetch("/api/lyrics/levels", { method: "POST", body: form });
-    const data = await res.json().catch(() => ({ error: "El servidor no respondió. ¿Está andando?" }));
-    if (!res.ok) throw new Error(data.error ?? `Falló el pedido (${res.status}).`);
-    return data as { levels: (number | null)[] };
+    return answer<{ levels: (number | null)[] }>(res);
   },
   lyricIdeas: (series: string, title: string, artist: string, lines: string[]) => sendAsk(asks.lyricIdeas(series, title, artist, lines)),
   secondLines: (series: string, lines: string[], mode: "romanize" | "translate", language: SecondLanguage = "es", other = "") =>
@@ -680,9 +652,7 @@ export const api = {
     form.append("text", text);
     form.append("language", language);
     const res = await fetch("/api/voice/words", { method: "POST", body: form });
-    const data = await res.json().catch(() => ({ error: "El servidor no respondió. ¿Está andando?" }));
-    if (!res.ok) throw new Error(data.error ?? `Falló el pedido (${res.status}).`);
-    return data as { words: { word: string; start: number; end: number }[]; duration: number };
+    return answer<{ words: { word: string; start: number; end: number }[]; duration: number }>(res);
   },
 };
 
@@ -704,10 +674,7 @@ export async function sendChat(
   signal?: AbortSignal,
 ): Promise<ChatDone> {
   const res = await fetch("/api/chat/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(req), signal });
-  if (!res.ok || !res.body) {
-    const data = await res.json().catch(() => ({ error: "El servidor no respondió. ¿Está andando?" }));
-    throw new Error(data.error ?? `Falló el pedido (${res.status}).`);
-  }
+  if (!res.ok || !res.body) throw await failure(res);
   const reader = res.body.getReader();
   const dec = new TextDecoder();
   let buffer = "";

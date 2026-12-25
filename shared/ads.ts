@@ -5,9 +5,10 @@ import { z } from "zod";
 import { ALIGNS, CORNERS, PLACEMENTS, STILL_FORMATS } from "./stillLayout.ts";
 import { elementoOf, elementAxis, normalizeHookElements, withElementPrompt, ElementSetSchema, HookElementSchema, HookElementWireSchema } from "./hookElements.ts";
 import { AD_ID, adId, parseAdId, pieceOfUnit, renderUnits, settleVoices, voiceAxis, voiceColumn, type VoicePicks } from "./voiceVariants.ts";
+import { noAccents } from "./text.ts";
 
 export { AD_ID, adId, isAdId, parseAdId } from "./voiceVariants.ts";
-export type { ParsedAdId, VoicePicks } from "./voiceVariants.ts";
+export type { VoicePicks } from "./voiceVariants.ts";
 
 // ── Awareness levels ──────────────────────────────────────────────────────────────
 export const LEVELS = [1, 2, 3, 4, 5] as const;
@@ -98,9 +99,8 @@ export const FORMULA_LABEL: Record<Formula, string> = {
 // (shared/adsSequence.ts): Grok's own clips stay 6, 10 or 15 s.
 export const AD_MIN_SECONDS = 6;
 export const AD_MAX_SECONDS = 120;
-export const AD_PRESETS = [6, 10, 15, 30, 45, 60, 90] as const;
 /** Lengths shown as buttons. Any whole second from AD_MIN_SECONDS to AD_MAX_SECONDS is also an ad. */
-export const AD_SECONDS = AD_PRESETS;
+export const AD_PRESETS = [6, 10, 15, 30, 45, 60, 90] as const;
 export type AdSeconds = number;
 export type Budget = { hook: number; meat: number; cta: number };
 export const WORDS_PER_SECOND = 2.7;
@@ -281,7 +281,6 @@ export function offerBlock(offer: Offer): string {
 // ── Pieces ────────────────────────────────────────────────────────────────────────
 export const PIECE_KINDS = ["hook", "meat", "cta"] as const;
 export type PieceKind = (typeof PIECE_KINDS)[number];
-export const PIECE_LABEL: Record<PieceKind, string> = { hook: "Hook", meat: "Meat", cta: "CTA" };
 export const PIECE_PREFIX: Record<PieceKind, string> = { hook: "H", meat: "M", cta: "C" };
 
 export const PIECE_STATUS = ["pending", "approved", "rejected", "archived"] as const;
@@ -934,10 +933,7 @@ export const copyKey = (hookId: string, ctaId: string) => `${hookId}-${ctaId}`;
 const STOP = new Set(["de", "la", "el", "que", "y", "a", "en", "un", "una", "los", "las", "tu", "te", "se", "lo", "por", "con", "no", "es", "si", "al", "del", "para", "más", "mas", "o", "ya"]);
 export function wordSet(text: string): Set<string> {
   return new Set(
-    text
-      .toLowerCase()
-      .normalize("NFD")
-      .replace(/[̀-ͯ]/g, "")
+    noAccents(text.toLowerCase())
       .split(/[^a-z0-9ñ]+/)
       .filter((w) => w.length > 2 && !STOP.has(w)),
   );
@@ -1095,7 +1091,7 @@ const EXPORT_NAME = new RegExp(
 );
 
 function stripMarks(text: string): string {
-  return text.normalize("NFD").replace(/\p{M}/gu, "");
+  return noAccents(text);
 }
 
 function exportMatch(name: string): RegExpExecArray | null {

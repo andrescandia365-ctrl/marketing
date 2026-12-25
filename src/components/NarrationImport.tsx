@@ -3,9 +3,10 @@
 // Only voices the person may use: ElevenLabs' library voices under their licence, or the person's own voice.
 import { useEffect, useMemo, useState } from "react";
 import { narrationText, splitNarration, type NarrationLine, type NarrationPart } from "../lib/narration.ts";
-import { CopyButton } from "./ScriptView.tsx";
+import { CopyButton } from "./CopyButton.tsx";
 import { Button, Spinner, inputClass } from "./ui.tsx";
 import { NO_LISTEN_KEY } from "../../shared/noKey.ts";
+import { message } from "../lib/text.ts";
 
 export function NarrationImport({
   lines,
@@ -43,7 +44,7 @@ export function NarrationImport({
       const { parts, how } = await splitNarration(file, file.name, chosen, language, autoSync);
       setResult({ parts, how, urls: parts.map((p) => URL.createObjectURL(p.blob)) });
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(message(e));
     } finally {
       setBusy(null);
     }
@@ -57,7 +58,7 @@ export function NarrationImport({
       await onParts(result.parts);
       setDone(true);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(message(e));
     } finally {
       setBusy(null);
     }

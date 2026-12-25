@@ -122,7 +122,7 @@ import {
   listProjects,
   listRoom,
   seriesFloorTally,
-  readProjectFile,
+  projectFile,
   removeMedia,
   removeMusic,
   saveMedia,
@@ -145,7 +145,7 @@ import {
   deleteSeries,
   getSeriesFields,
   listSeries,
-  readLibraryFile,
+  libraryFile,
   saveLyricStyle,
   saveSeriesFromApp,
   setPuppetLayer,
@@ -164,7 +164,6 @@ import {
   getSeries,
   addScreen,
   confirmScreens,
-  libraryVideo,
   readMascot,
   removeMascot,
   setMascot,
@@ -174,8 +173,8 @@ import {
   setScreenVideoPoster,
 } from "./series.ts";
 import { SCREEN_VIDEO_MAX_BYTES } from "../shared/screenVideo.ts";
-import { createReadStream, createWriteStream, rmSync as removeFile } from "node:fs";
-import { Readable } from "node:stream";
+import { createWriteStream, rmSync as removeFile } from "node:fs";
+import { sendFile } from "./sendFile.ts";
 import { listTools, referenceLimit } from "./tools.ts";
 import { AdsError, offerProof } from "./ads.ts";
 import { checkErrorText } from "../shared/errors.ts";
@@ -604,25 +603,8 @@ app.delete("/api/series/:id/mascot", (c) => {
 });
 
 app.get("/api/series/:id/files/:name", (c) => {
-  // A recording plays and seeks by byte ranges (the preview and the render page jump to exact frames).
-  const video = libraryVideo(c.req.param("id"), c.req.param("name"));
-  if (video) {
-    const range = /^bytes=(\d*)-(\d*)$/.exec(c.req.header("range") ?? "");
-    const head = { "Content-Type": video.type, "Accept-Ranges": "bytes", "Cache-Control": "no-cache" };
-    if (!range || (!range[1] && !range[2])) {
-      const stream = Readable.toWeb(createReadStream(video.path)) as ReadableStream;
-      return c.body(stream, 200, { ...head, "Content-Length": String(video.size) });
-    }
-    let start = range[1] ? Number(range[1]) : Math.max(0, video.size - Number(range[2]));
-    let end = range[1] && range[2] ? Math.min(Number(range[2]), video.size - 1) : video.size - 1;
-    if (start >= video.size || start > end) return c.body(null, 416, { "Content-Range": `bytes */${video.size}` });
-    start = Math.max(0, start);
-    end = Math.max(start, end);
-    const stream = Readable.toWeb(createReadStream(video.path, { start, end })) as ReadableStream;
-    return c.body(stream, 206, { ...head, "Content-Range": `bytes ${start}-${end}/${video.size}`, "Content-Length": String(end - start + 1) });
-  }
-  const { data, type } = readLibraryFile(c.req.param("id"), c.req.param("name"));
-  return c.body(new Uint8Array(data), 200, { "Content-Type": type, "Cache-Control": "no-cache" });
+  const { path, type } = libraryFile(c.req.param("id"), c.req.param("name"));
+  return sendFile(c, path, type, new SeriesError("Ese archivo no existe."));
 });
 
 // Projects: one folder per piece on this computer (see projects.ts).
@@ -1561,9 +1543,9 @@ app.put("/api/projects/:id/subtitles", async (c) => {
   return c.json({ file });
 });
 
-app.get("/api/projects/:id/files/:name", async (c) => {
-  const { data, type } = await readProjectFile(c.req.param("id"), c.req.param("name"));
-  return c.body(new Uint8Array(data), 200, { "Content-Type": type, "Cache-Control": "no-cache" });
+app.get("/api/projects/:id/files/:name", (c) => {
+  const { path, type } = projectFile(c.req.param("id"), c.req.param("name"));
+  return sendFile(c, path, type, new ProjectError("Ese archivo no existe."));
 });
 
 app.delete("/api/series/:id", (c) => {

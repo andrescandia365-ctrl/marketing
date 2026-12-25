@@ -2,10 +2,12 @@
 // tool, removes the background there and drops the PNG here; it joins the series' cast as a product (@ref).
 import { useState } from "react";
 import type { ProductShot, Setup } from "../../shared/schema.ts";
-import { CopyButton, type LibraryEntry } from "./ScriptView.tsx";
+import { CopyButton } from "./CopyButton.tsx";
+import type { LibraryEntry } from "./ScriptView.tsx";
 import { Button, Field, Notice, Spinner, inputClass } from "./ui.tsx";
 import { ClaudeHandoff } from "./ClaudeHandoff.tsx";
 import type { PromptOnly } from "../../shared/handoff.ts";
+import { message } from "../lib/text.ts";
 
 type Props = {
   toolName: string;
@@ -35,11 +37,11 @@ export function ProductPanel({ toolName, setups, products, onWrite, onSave, hand
   const [shot, setShot] = useState<ProductShot | null>(null);
   const [busy, setBusy] = useState<null | "write" | "save">(null);
   const [linked, setLinked] = useState("");
-  const [message, setMessage] = useState<{ tone: "info" | "warn" | "error"; text: string } | null>(null);
+  const [notice, setNotice] = useState<{ tone: "info" | "warn" | "error"; text: string } | null>(null);
 
   async function write() {
     setBusy("write");
-    setMessage(null);
+    setNotice(null);
     const result = await onWrite();
     setBusy(null);
     if (result) take(result);
@@ -54,7 +56,7 @@ export function ProductPanel({ toolName, setups, products, onWrite, onSave, hand
   async function save(file: File) {
     if (!shot) return;
     setBusy("save");
-    setMessage(null);
+    setNotice(null);
     try {
       const clear = await hasTransparency(file).catch(() => false);
       const target = setups.find((s) => s.id === linked);
@@ -62,7 +64,7 @@ export function ProductPanel({ toolName, setups, products, onWrite, onSave, hand
         ? { ...target, name: shot.name, identity: shot.identity }
         : { id: "__producto", name: shot.name, identity: shot.identity, castId: "" };
       await onSave(setup, file);
-      setMessage(
+      setNotice(
         clear
           ? { tone: "info", text: `Listo: ${shot.name} quedó en el elenco de la serie, sin fondo.` }
           : {
@@ -71,7 +73,7 @@ export function ProductPanel({ toolName, setups, products, onWrite, onSave, hand
             },
       );
     } catch (e) {
-      setMessage({ tone: "error", text: e instanceof Error ? e.message : String(e) });
+      setNotice({ tone: "error", text: message(e) });
     } finally {
       setBusy(null);
     }
@@ -150,7 +152,7 @@ export function ProductPanel({ toolName, setups, products, onWrite, onSave, hand
           {busy === "save" && <Spinner />}
         </div>
       )}
-      {message && <Notice tone={message.tone}>{message.text}</Notice>}
+      {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
     </div>
   );
 }

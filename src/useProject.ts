@@ -5,11 +5,12 @@ import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 
 import { withClipMusic, type AudioSettings } from "../shared/audio.ts";
 import { SKETCH_BASE } from "../shared/prompt.ts";
 import type { Board, Brief } from "../shared/schema.ts";
-import { audioDuration, type AudioFile } from "./components/Audio.tsx";
+import type { AudioFile } from "./components/Audio.tsx";
 import type { ClipFile, MediaState } from "./components/ScriptView.tsx";
 import { api, projectFileUrl, type ProjectData } from "./lib/api.ts";
-import { blobToDataUrl, readImageFile } from "./lib/files.ts";
+import { audioDuration, blobToDataUrl, readImageFile, videoDuration } from "./lib/files.ts";
 import type { LogEntry } from "./lib/markdown.ts";
+import { message } from "./lib/text.ts";
 
 export type SaveStatus = "idle" | "saving" | "saved" | "error";
 
@@ -30,18 +31,6 @@ type ProjectOptions = {
   // Checks an uploaded picture or clip against its shot.
   review: (index: number, what: "image" | "clip", source: string | Blob) => void;
 };
-
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
-
-function clipDuration(url: string): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const video = document.createElement("video");
-    video.preload = "metadata";
-    video.onloadedmetadata = () => resolve(video.duration);
-    video.onerror = () => reject(new Error("No se pudo leer ese video. Probá con un .mp4."));
-    video.src = url;
-  });
-}
 
 export function useProject(o: ProjectOptions) {
   const { board, addLog, setError, setAudio } = o;
@@ -222,7 +211,7 @@ export function useProject(o: ProjectOptions) {
     }
     const url = URL.createObjectURL(file);
     try {
-      const duration = await clipDuration(url);
+      const duration = await videoDuration(url);
       clipUrls.current.push(url);
       const clip: ClipFile = { url, blob: file, name: file.name, duration };
       setShotMedia(index, { clip, error: undefined });

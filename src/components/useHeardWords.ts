@@ -6,8 +6,7 @@ import type { Brief } from "../../shared/schema.ts";
 import { alignWordTimes, keepHeard, subtitleWords, wordTimesFresh, type HeardWordTimes } from "../../shared/subtitles.ts";
 import { api } from "../lib/api.ts";
 import type { AudioFile } from "./Audio.tsx";
-
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+import { message } from "../lib/text.ts";
 
 // Returns the note shown when a voice could not be heard.
 export function useHeardWords(

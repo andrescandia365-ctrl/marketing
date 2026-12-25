@@ -1,7 +1,8 @@
 // Two clocks for a lyric / motion piece. Cuts, clicks and body accents sit on the kick, measured on the
 // drums stem only (low-pass ~150 Hz, hat onsets dropped). Words sit on the vocal stem and are never snapped
 // to the beat. There is no third clock: dance is written onto the kick, not read off the master or a pose.
-import { splitWords, type HeardWord } from "./lyrics.ts";
+import { letters, matchLetters, splitWords, type HeardWord } from "./lyrics.ts";
+import { median } from "./sound.ts";
 
 export class ClockError extends Error {}
 
@@ -69,13 +70,6 @@ export const UI_SPRING: Spring = { omega: 14, zeta: 0.7 };
 export const TYPE_SPRING: Spring = { omega: 11, zeta: 1 };
 
 const r6 = (n: number) => Math.round(n * 1e6) / 1e6;
-
-export function median(values: number[]): number {
-  if (!values.length) return 0;
-  const s = [...values].sort((a, b) => a - b);
-  const m = Math.floor(s.length / 2);
-  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
-}
 
 function positiveMod(x: number, m: number): number {
   const r = x % m;
@@ -352,16 +346,6 @@ export function fitKicks(pcm: Pcm, fps = 24): KickGrid {
   };
 }
 
-function letters(text: string): string[] {
-  return [
-    ...text
-      .normalize("NFKD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .toLowerCase()
-      .replace(/[^\p{L}\p{N}]/gu, ""),
-  ];
-}
-
 export function lyricTokens(lyrics: string): { text: string; section: string }[] {
   let section = "canción";
   const out: { text: string; section: string }[] = [];
@@ -393,42 +377,10 @@ export function wordClock(lyrics: string, heard: HeardWord[]): { words: SyncWord
   }
   const lyricChars: { c: string; token: number }[] = [];
   tokens.forEach((token, index) => letters(token.text).forEach((c) => lyricChars.push({ c, token: index })));
-  const matchTime: ({ t: number; start: number; end: number } | undefined)[] = new Array(lyricChars.length);
-  const n = lyricChars.length;
-  const m = heardChars.length;
-  if (n && m && n * m <= 8_000_000) {
-    const table = new Uint8Array((n + 1) * (m + 1));
-    let prev = new Uint16Array(m + 1);
-    let cur = new Uint16Array(m + 1);
-    for (let i = 1; i <= n; i++) {
-      for (let j = 1; j <= m; j++) {
-        if (lyricChars[i - 1].c === heardChars[j - 1].c) {
-          cur[j] = prev[j - 1] + 1;
-          table[i * (m + 1) + j] = 1;
-        } else if (prev[j] >= cur[j - 1]) {
-          cur[j] = prev[j];
-          table[i * (m + 1) + j] = 2;
-        } else {
-          cur[j] = cur[j - 1];
-          table[i * (m + 1) + j] = 3;
-        }
-      }
-      [prev, cur] = [cur, prev];
-      cur.fill(0);
-    }
-    for (let i = n, j = m; i > 0 && j > 0; ) {
-      const move = table[i * (m + 1) + j];
-      if (move === 1) {
-        matchTime[i - 1] = heardChars[j - 1];
-        i--;
-        j--;
-      } else if (move === 2) i--;
-      else j--;
-    }
-  }
+  const match = matchLetters(lyricChars.map((x) => x.c), heardChars.map((x) => x.c));
   const span: { start?: number; end?: number; from?: number; to?: number; hits: number }[] = tokens.map(() => ({ hits: 0 }));
   lyricChars.forEach((ch, i) => {
-    const hit = matchTime[i];
+    const hit = heardChars[match[i]];
     if (hit === undefined) return;
     const slot = span[ch.token];
     slot.hits++;

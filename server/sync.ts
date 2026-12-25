@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { deflateSync } from "node:zlib";
+import { crc32, deflateSync } from "node:zlib";
 import type { HeardWord, LyricLanguage } from "../shared/lyrics.ts";
 import type { Brand } from "../shared/series.ts";
 import {
@@ -18,6 +18,7 @@ import { contactFrames, contactSheet, critique, type Critique } from "../shared/
 import { PROJECTS_DIR, ProjectError, getProject } from "./projects.ts";
 import { autoSyncAvailable, hearSong } from "./lyrics.ts";
 import { demucsAvailable, separate, speechWav } from "./demucs.ts";
+import { run } from "./run.ts";
 
 const ID = /^[a-z0-9-]{1,80}$/;
 
@@ -42,29 +43,6 @@ function pythonHas(mod: string): Promise<boolean> {
   });
 }
 
-function run(cmd: string, args: string[], cwd: string, timeoutMs: number): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const child = spawn(cmd, args, { cwd, stdio: ["ignore", "pipe", "pipe"] });
-    let err = "";
-    child.stderr.on("data", (chunk: Buffer) => {
-      err = (err + chunk.toString()).slice(-2000);
-    });
-    const timer = setTimeout(() => {
-      child.kill("SIGKILL");
-      reject(new ClockError(`${cmd} tardó demasiado.`));
-    }, timeoutMs);
-    child.on("error", (error) => {
-      clearTimeout(timer);
-      reject(new ClockError(error.message));
-    });
-    child.on("close", (code) => {
-      clearTimeout(timer);
-      if (code === 0) resolve();
-      else reject(new ClockError(err.trim() || `${cmd} salió con código ${code}.`));
-    });
-  });
-}
-
 function collectWords(value: unknown, out: HeardWord[]) {
   if (!value || typeof value !== "object") return;
   if (Array.isArray(value)) {
@@ -81,7 +59,11 @@ function collectWords(value: unknown, out: HeardWord[]) {
 async function transcribeFile(wavPath: string, engine: "whisperx" | "stable-ts"): Promise<HeardWord[] | null> {
   const dir = join(wavPath, "..");
   if (engine === "whisperx") {
-    await run("whisperx", ["--model", "small", "--output_format", "json", "--output_dir", dir, wavPath], dir, 15 * 60 * 1000);
+    await run("whisperx", ["--model", "small", "--output_format", "json", "--output_dir", dir, wavPath], {
+      cwd: dir,
+      timeoutMs: 15 * 60 * 1000,
+      say: { slow: "whisperx tardó demasiado.", missing: (why) => why, failed: (errors, code) => errors || `whisperx salió con código ${code}.` },
+    });
     const base = wavPath.replace(/\.wav$/i, ".json");
     const words: HeardWord[] = [];
     collectWords(JSON.parse(await readFile(base, "utf8")), words);
@@ -228,15 +210,6 @@ export async function buildProjectSync(
   });
   const qa = await writeSyncFiles(id, doc);
   return { doc, qa };
-}
-
-function crc32(data: Buffer): number {
-  let crc = ~0;
-  for (let i = 0; i < data.length; i++) {
-    crc ^= data[i];
-    for (let bit = 0; bit < 8; bit++) crc = crc & 1 ? (crc >>> 1) ^ 0xedb88320 : crc >>> 1;
-  }
-  return ~crc >>> 0;
 }
 
 function pngChunk(type: string, data: Buffer): Buffer {

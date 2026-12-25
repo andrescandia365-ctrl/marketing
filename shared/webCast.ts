@@ -2,7 +2,8 @@
 // own page, offered for the person to pick. A picked one joins the cast like any member with an approved image, and
 // its note says it came from the website. A site screenshot is marketing, not proof of the app's current UI: it joins
 // as a real screen only after the person confirms the app looks like that today.
-import { CAST_KIND_LABEL, CAST_MAX, castRef, type CastMember, type SeriesType } from "./series.ts";
+import { newMember, nextNumber, uniqueRef } from "./castRefs.ts";
+import { CAST_KIND_LABEL, CAST_MAX, type CastMember, type SeriesType } from "./series.ts";
 
 export type WebPictureKind = "product" | "screen";
 // Where on the page it was found: the product's schema.org data, the page's share image, or an image in the page.
@@ -57,32 +58,22 @@ export function webCastMember(
     throw new Error("Una captura de la web entra como pantalla real solo si confirmás que la app hoy se ve así.");
   }
   const base = pick.kind === "product" ? "producto" : "pantalla";
-  let n = cast.filter((m) => m.id.startsWith(`${base}-`)).length + 1;
-  while (cast.some((m) => m.id === `${base}-${n}`)) n++;
+  const n = nextNumber(base, cast);
   const name = (pick.name.replace(/\s+/g, " ").trim() || `${CAST_KIND_LABEL[pick.kind]} ${n}`).slice(0, 60);
-  const stem = castRef(name).slice(0, 27);
-  let ref = stem;
-  for (let k = 2; cast.some((m) => m.ref === ref); k++) ref = `${stem}${k}`;
   const from = host(pick.url);
   const note =
     pick.kind === "product"
       ? `Foto de la web de la marca (${from}).`
       : `Captura de la web de la marca (${from}). Confirmaste el ${opts.date} que la app hoy se ve así; si cambia, subí una captura nueva.`;
-  return {
+  return newMember({
     id: `${base}-${n}`,
     name,
-    ref,
+    ref: uniqueRef(name, cast),
     kind: pick.kind,
     // A product's identity is the English line every prompt repeats; a screen's says what it shows, in Spanish.
     identity: pick.kind === "product" ? name : `${name} (captura de la web)`,
     note,
-    image: "",
-    sheet: "",
-    puppet: { layers: [] },
-    rig: { file: "", clips: { idle: "", walk: "", turnL: "", turnR: "", point: "" } },
-    refs: [],
-    views: [],
-  };
+  });
 }
 
 // Adds a picked picture to the cast: the member is saved and its image stored (`store`, which returns the image's

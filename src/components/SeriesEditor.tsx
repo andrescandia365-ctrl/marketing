@@ -1,5 +1,6 @@
 import { lazy, useEffect, useRef, useState } from "react";
 import { ConsistencyGuide } from "./ConsistencyGuide.tsx";
+import { newMember, nextNumber, uniqueRef } from "../../shared/castRefs.ts";
 import type { SeriesInfo } from "../../shared/schema.ts";
 import {
   CAST_KIND_LABEL,
@@ -7,7 +8,6 @@ import {
   type PuppetRole,
   EMPTY_SERIES,
   SERIES_TYPE_LABEL,
-  castRef,
   drawableCharacter,
   EXPLAINER_CHARACTER,
   CORRESPONDENT,
@@ -30,6 +30,7 @@ import "./CastRefs.tsx";
 import { BrandSection, LookSection } from "./SeriesBrandLook.tsx";
 import { ReferenceAds } from "./ReferenceAds.tsx";
 import { ScreenBatch } from "./ScreenBatch.tsx";
+import { message } from "../lib/text.ts";
 
 // "Mascota en código" brings the code sandbox: it downloads when a saved series is opened in the editor.
 const MascotPanel = lazy(() => import("./MascotPanel.tsx").then((m) => ({ default: m.MascotPanel })));
@@ -75,7 +76,7 @@ export function SeriesEditor({ id, onSaved, onDeleted, onClose, onLogoSaved, max
         setLoop(fields.loop.join("\n"));
         setMoments((fields.moments ?? []).join("\n"));
       })
-      .catch((e) => setError(e instanceof Error ? e.message : String(e)));
+      .catch((e) => setError(message(e)));
   }, [id]);
 
   if (!fields) {
@@ -108,7 +109,7 @@ export function SeriesEditor({ id, onSaved, onDeleted, onClose, onLogoSaved, max
         onSaved(series, newId);
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(message(e));
     } finally {
       setBusy(null);
     }
@@ -116,11 +117,10 @@ export function SeriesEditor({ id, onSaved, onDeleted, onClose, onLogoSaved, max
 
   function addMember(kind: CastKind) {
     if (!fields) return;
-    let n = fields.cast.filter((m) => m.kind === kind).length + 1;
     const base = { character: "personaje", place: "lugar", product: "producto", screen: "pantalla" }[kind];
-    while (fields.cast.some((m) => m.id === `${base}-${n}`)) n++;
+    const n = nextNumber(base, fields.cast, fields.cast.filter((m) => m.kind === kind).length);
     const name = `${CAST_KIND_LABEL[kind]} ${n}`;
-    set("cast", [...fields.cast, { id: `${base}-${n}`, name, ref: castRef(name), kind, identity: "", note: "", image: "", sheet: "", puppet: { layers: [] }, rig: { file: "", clips: { idle: "", walk: "", turnL: "", turnR: "", point: "" } }, refs: [], views: [] }]);
+    set("cast", [...fields.cast, newMember({ id: `${base}-${n}`, name, ref: uniqueRef(name, fields.cast), kind })]);
   }
 
   // Puppet parts go straight to the series library, in order; each answer brings the member as the server has it.
@@ -180,11 +180,43 @@ export function SeriesEditor({ id, onSaved, onDeleted, onClose, onLogoSaved, max
       const { series } = await api.deleteSeries(id);
       onDeleted(series);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(message(e));
     } finally {
       setBusy(null);
     }
   }
+
+  // One member's card, in the cast's list or among the confirmed screens (the card shows what its kind needs).
+  const castCard = (m: CastMember) => (
+    <CastCard
+      key={m.id}
+      member={m}
+      seriesId={id}
+      version={version}
+      onChange={(next) => set("cast", fields.cast.map((x) => (x.id === m.id ? next : x)))}
+      onRemove={() => set("cast", fields.cast.filter((x) => x.id !== m.id))}
+      onImage={(file) => memberImage(m, file)}
+      onPuppetFiles={(files) => memberPuppetFiles(m, files)}
+      onPuppetReplace={(layers) => memberPuppetReplace(m, layers)}
+      onPuppetRemove={(index) => memberPuppetRemove(m, index)}
+      onPuppetArranged={(next) => memberPuppetArranged(next)}
+      onRigFile={(file) => memberRigFile(m, file)}
+      maxRefs={maxRefs}
+      onRefs={(next, series) => {
+        setFields((f) => (f ? { ...f, cast: f.cast.map((x) => (x.id === next.id ? { ...x, refs: next.refs } : x)) } : f));
+        // The extra references are saved at once (like the logo): the app's copy of the series follows.
+        onLogoSaved?.(series);
+      }}
+      onBeforeRef={async () => {
+        if (id) await api.upsertCast(id, m);
+      }}
+      onVideo={(next, series) => {
+        setFields((f) => (f ? { ...f, cast: f.cast.map((x) => (x.id === next.id ? { ...x, video: next.video } : x)) } : f));
+        // Saved at once (like the extra references): the app's copy of the series follows.
+        onLogoSaved?.(series);
+      }}
+    />
+  );
 
   return (
     <section className="space-y-5 rounded-xl border border-line bg-white p-5">
@@ -352,31 +384,7 @@ export function SeriesEditor({ id, onSaved, onDeleted, onClose, onLogoSaved, max
               <ul className="space-y-2">
                 {fields.cast
                   .filter((m) => m.kind !== "screen")
-                  .map((m) => (
-                    <CastCard
-                      key={m.id}
-                      member={m}
-                      seriesId={id}
-                      version={version}
-                      onChange={(next) => set("cast", fields.cast.map((x) => (x.id === m.id ? next : x)))}
-                      onRemove={() => set("cast", fields.cast.filter((x) => x.id !== m.id))}
-                      onImage={(file) => memberImage(m, file)}
-                      onPuppetFiles={(files) => memberPuppetFiles(m, files)}
-                      onPuppetReplace={(layers) => memberPuppetReplace(m, layers)}
-                      onPuppetRemove={(index) => memberPuppetRemove(m, index)}
-                      onPuppetArranged={(next) => memberPuppetArranged(next)}
-                      onRigFile={(file) => memberRigFile(m, file)}
-                      maxRefs={maxRefs}
-                      onRefs={(next, series) => {
-                        setFields((f) => (f ? { ...f, cast: f.cast.map((x) => (x.id === next.id ? { ...x, refs: next.refs } : x)) } : f));
-                        // The extra references are saved at once (like the logo): the app's copy of the series follows.
-                        onLogoSaved?.(series);
-                      }}
-                      onBeforeRef={async () => {
-                        if (id) await api.upsertCast(id, m);
-                      }}
-                    />
-                  ))}
+                  .map(castCard)}
               </ul>
               {sheetFor && id && (
                 <SheetBuilder
@@ -504,27 +512,7 @@ export function SeriesEditor({ id, onSaved, onDeleted, onClose, onLogoSaved, max
                   )}
                   {!folded && (
                     <ul className="space-y-2">
-                      {confirmed.map((m) => (
-                        <CastCard
-                          key={m.id}
-                          member={m}
-                          seriesId={id}
-                          version={version}
-                          onChange={(next) => set("cast", fields.cast.map((x) => (x.id === m.id ? next : x)))}
-                          onRemove={() => set("cast", fields.cast.filter((x) => x.id !== m.id))}
-                          onImage={(file) => memberImage(m, file)}
-                          onPuppetFiles={(files) => memberPuppetFiles(m, files)}
-                          onPuppetReplace={(layers) => memberPuppetReplace(m, layers)}
-                          onPuppetRemove={(index) => memberPuppetRemove(m, index)}
-                          onPuppetArranged={(next) => memberPuppetArranged(next)}
-                          onRigFile={(file) => memberRigFile(m, file)}
-                          onVideo={(next, series) => {
-                            setFields((f) => (f ? { ...f, cast: f.cast.map((x) => (x.id === next.id ? { ...x, video: next.video } : x)) } : f));
-                            // Saved at once (like the extra references): the app's copy of the series follows.
-                            onLogoSaved?.(series);
-                          }}
-                        />
-                      ))}
+                      {confirmed.map(castCard)}
                     </ul>
                   )}
                 </>

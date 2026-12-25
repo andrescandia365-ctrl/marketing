@@ -2,24 +2,15 @@
 // one-shot board, cached, and the ads are cut from the cached files by copying their encoded packets into a new
 // mp4, so 50 + 5 + 3 renders make up to 750 ads. Every piece shares resolution, fps, codec and an audio track
 // (alwaysAudio), which is what makes the copy possible. If a copy fails, the ad is rendered whole as a fallback.
-import {
-  ALL_FORMATS,
-  BlobSource,
-  BufferTarget,
-  EncodedAudioPacketSource,
-  EncodedPacket,
-  EncodedPacketSink,
-  EncodedVideoPacketSource,
-  Input,
-  Mp4OutputFormat,
-  Output,
-} from "mediabunny";
+import type { EncodedAudioPacketSource, EncodedVideoPacketSource } from "mediabunny";
 import type { Piece } from "../../shared/ads.ts";
 import { grokSequence, stretchText } from "../../shared/adsSequence.ts";
 import { fullFrameFor, noticeFor } from "../../shared/adsFilmed.ts";
 import type { Board, Brief, Shot } from "../../shared/schema.ts";
-import { renderVideo, type DrawStyle, type RenderResult, type ShotMedia } from "./render.ts";
+import { renderVideo, type DrawStyle, type ShotMedia } from "./render.ts";
+import { videoLibrary, type RenderResult } from "./encode.ts";
 import { TARGET_LUFS } from "./motionAudio.ts";
+import { VOICE_LEAD } from "../../shared/shotKit.ts";
 
 export type PieceLook = { format: Brief["format"]; style: DrawStyle; disclosure: string; fullFrame: boolean; headlines: boolean };
 
@@ -50,8 +41,6 @@ export function pieceShot(piece: Piece): Shot {
   };
 }
 
-export const pieceBoard = (pieces: Piece[]): Board => ({ style: "", setups: [], shots: pieces.map(pieceShot), issues: [] });
-
 // A piece's media, plus how loud its clip plays (0: muted, for a character clip whose lips did not match).
 // `clips` is a meat longer than 15 s: one Grok file per slot, in order. A missing slot renders as a still or a card.
 export type PieceMedia = ShotMedia & { clipGain?: number; clips?: ({ blob: Blob; from?: number } | null)[]; filmed?: boolean };
@@ -73,7 +62,7 @@ function expandPiece(piece: Piece, media: PieceMedia): { shot: Shot; media: Shot
       image: media.image,
       clip: media.clips?.[i]?.blob,
       clipFrom: media.clips?.[i]?.from ?? 0,
-      ...(i === 0 && media.voice ? { voice: media.voice, voiceFor: Math.max(0, playSum - 0.15) } : {}),
+      ...(i === 0 && media.voice ? { voice: media.voice, voiceFor: Math.max(0, playSum - VOICE_LEAD) } : {}),
     },
   }));
 }
@@ -167,14 +156,15 @@ const same = (a: AllowSharedBufferSource | undefined, b: AllowSharedBufferSource
 // were not encoded alike (then the caller renders the ad whole).
 export async function concatPieces(blobs: Blob[]): Promise<Blob> {
   if (!blobs.length) throw new Error("No hay piezas para unir.");
-  const output = new Output({ format: new Mp4OutputFormat({ fastStart: "in-memory" }), target: new BufferTarget() });
+  const lib = await videoLibrary();
+  const output = new lib.Output({ format: new lib.Mp4OutputFormat({ fastStart: "in-memory" }), target: new lib.BufferTarget() });
   let video: EncodedVideoPacketSource | null = null;
   let audio: EncodedAudioPacketSource | null = null;
   let videoConfig: VideoDecoderConfig | null = null;
   let audioConfig: AudioDecoderConfig | null = null;
   let offset = 0;
   for (const blob of blobs) {
-    const input = new Input({ source: new BlobSource(blob), formats: ALL_FORMATS });
+    const input = new lib.Input({ source: new lib.BlobSource(blob), formats: lib.ALL_FORMATS });
     try {
       const vt = await input.getPrimaryVideoTrack();
       if (!vt || !vt.codec) throw new Error("Una pieza no tiene video legible.");
@@ -182,10 +172,10 @@ export async function concatPieces(blobs: Blob[]): Promise<Blob> {
       const vc = await vt.getDecoderConfig();
       const ac = at ? await at.getDecoderConfig() : null;
       if (!video) {
-        video = new EncodedVideoPacketSource(vt.codec);
+        video = new lib.EncodedVideoPacketSource(vt.codec);
         output.addVideoTrack(video, { frameRate: 30 });
         if (at?.codec) {
-          audio = new EncodedAudioPacketSource(at.codec);
+          audio = new lib.EncodedAudioPacketSource(at.codec);
           output.addAudioTrack(audio);
         }
         await output.start();
@@ -201,17 +191,17 @@ export async function concatPieces(blobs: Blob[]): Promise<Blob> {
       }
       const duration = await input.computeDuration();
       let first = true;
-      for await (const p of new EncodedPacketSink(vt).packets()) {
+      for await (const p of new lib.EncodedPacketSink(vt).packets()) {
         if (p.timestamp >= duration) break;
-        const shifted = new EncodedPacket(p.data, p.type, p.timestamp + offset, Math.min(p.duration, Math.max(duration - p.timestamp, 0)), p.sequenceNumber);
+        const shifted = new lib.EncodedPacket(p.data, p.type, p.timestamp + offset, Math.min(p.duration, Math.max(duration - p.timestamp, 0)), p.sequenceNumber);
         await video.add(shifted, first && vc ? { decoderConfig: vc } : undefined);
         first = false;
       }
       if (audio && at) {
         let firstA = true;
-        for await (const p of new EncodedPacketSink(at).packets()) {
+        for await (const p of new lib.EncodedPacketSink(at).packets()) {
           if (p.timestamp >= duration) break;
-          const shifted = new EncodedPacket(p.data, p.type, p.timestamp + offset, p.duration, p.sequenceNumber);
+          const shifted = new lib.EncodedPacket(p.data, p.type, p.timestamp + offset, p.duration, p.sequenceNumber);
           await audio.add(shifted, firstA && ac ? { decoderConfig: ac } : undefined);
           firstA = false;
         }

@@ -7,8 +7,9 @@ import type { CastMember } from "../../shared/series.ts";
 import { cropOutputSize, defaultFaceRect, memberRefCount, rectFromDrag, toImagePoint, type Rect } from "../../shared/castRefs.ts";
 import { api, libraryFileUrl } from "../lib/api.ts";
 import { blobToDataUrl, readImageFile } from "../lib/files.ts";
-import { CopyButton } from "./ScriptView.tsx";
+import { CopyButton } from "./CopyButton.tsx";
 import { Button, Spinner, inputClass } from "./ui.tsx";
+import { message } from "../lib/text.ts";
 
 type Props = {
   seriesId: string;
@@ -44,7 +45,7 @@ export function CastRefs({ seriesId, member, version, maxRefs, toolName = "la he
       onChange({ ...member, refs: next.refs }, series);
       return true;
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(message(e));
       return false;
     } finally {
       setBusy(false);
@@ -58,7 +59,7 @@ export function CastRefs({ seriesId, member, version, maxRefs, toolName = "la he
       const { member: next, series } = await api.removeCastRef(seriesId, member.id, ref);
       onChange({ ...member, refs: next.refs }, series);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(message(e));
     } finally {
       setBusy(false);
     }
@@ -73,7 +74,7 @@ export function CastRefs({ seriesId, member, version, maxRefs, toolName = "la he
       if (!res.ok) throw new Error("No se pudo abrir la imagen aprobada.");
       setSource(await blobToDataUrl(await res.blob()));
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(message(e));
     }
   }
 
@@ -136,7 +137,7 @@ export function CastRefs({ seriesId, member, version, maxRefs, toolName = "la he
               try {
                 setSource(await readImageFile(file));
               } catch (err) {
-                setError(err instanceof Error ? err.message : String(err));
+                setError(message(err));
               }
             }}
           />

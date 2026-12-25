@@ -24,11 +24,13 @@ import {
 } from "../../shared/chat.ts";
 import { costText } from "../../shared/mediaModels.ts";
 import { api, sendChat, type ChatToolEvent, type ConnectionStatus } from "../lib/api.ts";
-import { copyText, pictureForReview, readImageFile } from "../lib/files.ts";
+import { copyText, downloadText, pictureForReview, readImageFile } from "../lib/files.ts";
 import { takeChatHandoff } from "../lib/chatHandoff.ts";
 import { dictationSupported, listVoices, onVoicesChanged, speak, speechSupported, startDictation, stopSpeaking } from "../lib/speech.ts";
 import { joinDictation, NO_DICTATION, spanishVoices, spokenText, SPEECH_RATES, type VoiceInfo } from "../../shared/speech.ts";
 import { Button, Notice, Spinner } from "./ui.tsx";
+import { message, when } from "../lib/text.ts";
+import { useCopied } from "./CopyButton.tsx";
 
 const PREFS_KEY = "playbook-studio.chat.v1";
 // `speak`: read each reply aloud when it arrives; `voice`: the chosen Spanish voice ("" = the first one); `rate`: speed.
@@ -57,9 +59,6 @@ function savePrefs(p: Prefs) {
     /* private window */
   }
 }
-
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
-const when = (at: string) => new Date(at).toLocaleString("es-AR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 // A reply as text and fenced blocks; each block gets its own copy button (prompts usually come in one). An HTML block
 // (a landing from mashogar-generador-landing) can also be seen as a page and downloaded as .html.
@@ -99,14 +98,6 @@ function Reply({ text }: { text: string }) {
 function HtmlTools({ html, reply }: { html: string; reply: string }) {
   const [view, setView] = useState<null | "phone" | "desktop">(null);
   const { title, file } = htmlFileName(reply);
-  const download = () => {
-    const url = URL.createObjectURL(new Blob([htmlDocument(html, title)], { type: "text/html;charset=utf-8" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = file;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
   const tab = (v: "phone" | "desktop", label: string) => (
     <button type="button" className={`text-xs font-semibold ${view === v ? "text-ink underline" : "text-muted hover:text-ink"}`} onClick={() => setView(view === v ? null : v)}>
       {label}
@@ -117,7 +108,7 @@ function HtmlTools({ html, reply }: { html: string; reply: string }) {
       <span className="text-xs text-muted">Ver la página:</span>
       {tab("phone", "Celular")}
       {tab("desktop", "Compu")}
-      <button type="button" className="text-xs font-semibold text-muted hover:text-ink" onClick={download}>
+      <button type="button" className="text-xs font-semibold text-muted hover:text-ink" onClick={() => downloadText(htmlDocument(html, title), file, "text/html")}>
         Bajar .html
       </button>
       {view ? (
@@ -137,22 +128,10 @@ function HtmlTools({ html, reply }: { html: string; reply: string }) {
 }
 
 function CopySmall({ text, label = "Copiar" }: { text: string; label?: string }) {
-  const [done, setDone] = useState(false);
+  const [copied, copy] = useCopied();
   return (
-    <button
-      type="button"
-      className="text-xs font-semibold text-muted hover:text-ink"
-      onClick={async () => {
-        try {
-          await copyText(text);
-          setDone(true);
-          setTimeout(() => setDone(false), 1500);
-        } catch {
-          /* the person can select it by hand */
-        }
-      }}
-    >
-      {done ? "Copiado ✓" : label}
+    <button type="button" className="text-xs font-semibold text-muted hover:text-ink" onClick={() => void copy(text)}>
+      {copied === "yes" ? "Copiado ✓" : copied === "error" ? "No se pudo copiar" : label}
     </button>
   );
 }

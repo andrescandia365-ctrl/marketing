@@ -1,5 +1,6 @@
 // Embudo: three floors on top of awareness levels 1–5. A missing floor means today's behaviour.
 // This file does not import the ads module (that module already exports levelsOf for a chosen list).
+import { noAccents } from "./text.ts";
 
 export const FLOORS = ["arriba", "medio", "abajo"] as const;
 export type Floor = (typeof FLOORS)[number];
@@ -99,7 +100,7 @@ export function tagFloor(levels: readonly number[]): Floor | null {
 }
 
 export function fold(text: string): string {
-  return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  return noAccents(text).toLowerCase();
 }
 
 const HARD_SELL = /compr[aá]\s+ya|descuento|oferta\s+por\s+tiempo|[uú]ltimas\s+unidades|\d+\s*%|\$\s?\d/i;

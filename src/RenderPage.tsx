@@ -1,6 +1,6 @@
 // The page render.mjs opens (/?render=<project>&format=vertical|horizontal): it loads the explainer with its images,
-// fonts, voices and track, then exposes window.seek(t), which paints frame t at full size, and the finished mix.
-// Nothing here moves on its own: every frame comes from seek(t).
+// fonts, voices and track, then exposes window.seek(t), which paints frame t at full size, frame(t), which hands that
+// frame over as a PNG, and the finished mix. Nothing here moves on its own: every frame comes from seek(t).
 import { useEffect, useRef, useState } from "react";
 import { cutBlurOn, cutPush, openMotionPiece, posterTime, type MotionPiece } from "../shared/motion.ts";
 import type { Brief } from "../shared/schema.ts";
@@ -16,6 +16,7 @@ import { recordingsUsed } from "../shared/screenVideo.ts";
 import { metaphorIssues } from "../shared/metaphor.ts";
 import { loadMetaphorAssets } from "./lib/metaphorMedia.ts";
 import { VideoDeck, drawReady, unreadableVideos, videoSources } from "./lib/screenVideo.ts";
+import { message } from "./lib/text.ts";
 
 export type MotionRender = {
   width: number;
@@ -26,6 +27,8 @@ export type MotionRender = {
   // The thumbnail's second: render.mjs paints it as frame 0.
   poster: number;
   seek: (t: number) => Promise<void>;
+  // Frame t, painted and read straight off the canvas: a PNG (lossless), base64. A page screenshot takes far longer.
+  frame: (t: number) => Promise<string>;
   // The mix (music, hits and voices, as the preview plays it) as a WAV file, base64.
   sound: () => Promise<string>;
   // The subtitles as an .srt file, with the same cues the frames draw (render.mjs saves it next to the video).
@@ -38,6 +41,10 @@ declare global {
     motionRenderError?: string;
     seek?: (t: number) => Promise<void>;
   }
+}
+
+function png(canvas: HTMLCanvasElement): Promise<Blob> {
+  return new Promise((done, failed) => canvas.toBlob((blob) => (blob ? done(blob) : failed(new Error("No se pudo leer el cuadro pintado."))), "image/png"));
 }
 
 async function base64(blob: Blob): Promise<string> {
@@ -103,7 +110,8 @@ export function RenderPage({ projectId, format }: { projectId: string; format: "
       });
       const failing = await (world.code as CodeDeck).check(snapped, world, { w, h });
       if (failing.length) throw new Error(failing.map((f) => `Escena ${f.index + 1} (código): ${f.problem}`).join(" "));
-      const ctx = canvasRef.current!.getContext("2d")!;
+      const canvas = canvasRef.current!;
+      const ctx = canvas.getContext("2d")!;
       // render.mjs awaits each seek, so the frame it captures is the one drawn after every recording got there.
       const seek = (t: number) => drawReady(world, snapped, t, () => drawMotionFrame(ctx, w, h, t, snapped, world), { w, h });
       await seek(0);
@@ -116,6 +124,10 @@ export function RenderPage({ projectId, format }: { projectId: string; format: "
         notice: notice ? world.disclosure : "",
         poster: posterTime(scenes, piece.poster, cutPush(script.tone)),
         seek,
+        frame: async (t) => {
+          await seek(t);
+          return base64(await png(canvas));
+        },
         srt: toSrt(subtitles),
         sound: async () => {
           const { buffer } = await motionSound(snapped, piece, media.voices, media.track?.buffer ?? null);
@@ -124,7 +136,7 @@ export function RenderPage({ projectId, format }: { projectId: string; format: "
       };
       setState("");
     })().catch((e: unknown) => {
-      const text = e instanceof Error ? e.message : String(e);
+      const text = message(e);
       window.motionRenderError = text;
       setState(text);
     });

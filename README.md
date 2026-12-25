@@ -84,7 +84,7 @@ En el brief, **Pieza → Explicativo (motion graphics)** y **Empezar un explicat
 - **Portada:** el primer cuadro de cada video es la portada, porque X, Slack y Discord muestran ese cuadro como miniatura. Por defecto es el gancho entero; la IA del control de calidad elige el cuadro más fuerte, y vos podés fijar el que estás viendo (**Usar el cuadro de ahora**). Se marca con una P en la regla y se guarda también como `portada-9x16.jpg` / `portada-16x9.jpg` para las redes que piden una miniatura aparte.
 - **Video:**
   - Vista previa con sonido. **Generar** arma el video en el navegador (H.264 si el navegador lo tiene), en 9:16, 16:9 o los dos.
-  - **Render final:** `node render.mjs` abre la pieza en Chrome sin ventana, pinta cada cuadro con `seek(t)` y se los pasa sin pérdida a ffmpeg: H.264, yuv420p, CRF 16, sonido AAC a −14 LUFS.
+  - **Render final:** `node render.mjs` abre la pieza en Chrome sin ventana, en varias pestañas a la vez (la mitad de los núcleos de tu compu, hasta 4), pinta cada cuadro y se los pasa en orden y sin pérdida a ffmpeg: H.264, yuv420p, CRF 16, sonido AAC a −14 LUFS.
   - Sale como `video-final-vertical.mp4` / `video-final-horizontal.mp4` en la carpeta del proyecto. Se hace desde la app (**Render final**) o a mano, con la app andando: `node render.mjs <proyecto> [vertical|horizontal|ambos]`.
   - Necesita ffmpeg (`bash iniciar.sh` ofrece instalarlo: con apt en Ubuntu, con Homebrew en la Mac) y un navegador Chromium: Google Chrome, Edge o el Chromium de Ubuntu (`sudo snap install chromium`, que `iniciar.sh` también ofrece). Otro navegador: `CHROME_PATH` en `.env`.
 

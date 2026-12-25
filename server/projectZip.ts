@@ -117,11 +117,6 @@ export class ZipWriter {
   }
 }
 
-export function writeZip(files: ZipInput[]): Buffer {
-  const zip = new ZipWriter();
-  return Buffer.concat([...files.map((f) => zip.add(f)), zip.finish()]);
-}
-
 // ── Reading ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 export type ZipLimits = { file: number; total: number; entries: number };

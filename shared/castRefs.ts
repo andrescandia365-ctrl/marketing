@@ -1,7 +1,7 @@
 // Extra reference images of one cast member: a part cut from its sheet (the face by default) or a loose view of the
 // sheet made on its own. Each one is its own named reference in the image tool (Grok: @MartaCara), saved next to the
 // member's approved image in biblioteca/<series>/. Pure helpers: the crop rectangle, the names and the cap.
-import { castRef } from "./series.ts";
+import { castRef, type CastMember } from "./series.ts";
 
 export type Rect = { x: number; y: number; w: number; h: number };
 
@@ -81,6 +81,37 @@ export function extraRefName(memberRef: string, label: string, taken: Iterable<s
 export function seriesRefNames(cast: { ref: string; refs?: { ref: string }[] }[]): string[] {
   return cast.flatMap((m) => [m.ref, ...(m.refs ?? []).map((r) => r.ref)]);
 }
+
+// A new member's @ref from its name, never one the series already uses: Grok cannot tell two of the same name apart.
+export const uniqueRef = (name: string, cast: { ref: string; refs?: { ref: string }[] }[]): string => extraRefName("", name, seriesRefNames(cast));
+
+// Its id: the base itself, or "base-2", "base-3"… when the cast has it already.
+export function freeId(base: string, cast: Pick<CastMember, "id">[]): string {
+  const taken = new Set(cast.map((m) => m.id));
+  let id = base;
+  for (let n = 2; taken.has(id); n++) id = `${base.slice(0, 36)}-${n}`;
+  return id;
+}
+
+// The next number for ids by kind ("producto-3"), counting from the ones there are.
+export function nextNumber(base: string, cast: Pick<CastMember, "id">[], count = cast.filter((m) => m.id.startsWith(`${base}-`)).length): number {
+  let n = count + 1;
+  while (cast.some((m) => m.id === `${base}-${n}`)) n++;
+  return n;
+}
+
+// A new member: what is given, with no image, sheet, puppet, rig or extra references yet.
+export const newMember = (m: Pick<CastMember, "id" | "name" | "ref" | "kind"> & Partial<CastMember>): CastMember => ({
+  identity: "",
+  note: "",
+  image: "",
+  sheet: "",
+  puppet: { layers: [] },
+  rig: { file: "", clips: { idle: "", walk: "", turnL: "", turnR: "", point: "" } },
+  refs: [],
+  views: [],
+  ...m,
+});
 
 // The library file of an extra reference: <castId>-ref-<ref>-<stamp>.<ext>, lowercase, within the library's
 // 60-character name rule. A new stamp each time, so the browser never shows an old crop from its cache.

@@ -1,5 +1,6 @@
 // The explainer studio's checks under the preview (Se lee, Cifras con fuente, Lo que existe hoy, Algo nuevo cada 2 a 4 s)
 // and the poster. Each open problem blocks the render until it is fixed or dismissed.
+import type { ReactNode } from "react";
 import type { MetaphorIssue } from "../../shared/metaphor.ts";
 import {
   conceptIssues,
@@ -12,6 +13,7 @@ import {
   timeScenes,
   type MotionPiece,
   type MotionScene,
+  type TimedScene,
 } from "../../shared/motion.ts";
 import type { Selection } from "./MotionTimeline.tsx";
 import type { CodeIssue } from "../lib/codeSandbox.ts";
@@ -41,6 +43,22 @@ type Props = {
 };
 
 export function MotionChecks({ scenes, piece, set, seek, setSelected, updateScene, openReading, openFigures, openConcepts, openGaps, gapKey, posterRef, posterT, timeRef, vertical, openCode = [], openMetaphor = [], openFunnel = [] }: Props) {
+  // A problem's line: clicking it opens the scene at the moment that shows it.
+  const link = (sceneId: string, key: string | null, at: (scene: TimedScene) => number, text: ReactNode) => (
+    <button
+      type="button"
+      className="text-left hover:underline"
+      onClick={() => {
+        const scene = timeScenes(scenes).find((x) => x.id === sceneId);
+        if (scene) seek(at(scene));
+        setSelected({ sceneId, key });
+      }}
+    >
+      {text}
+    </button>
+  );
+  const soon = (scene: TimedScene) => scene.start + 0.5;
+  const late = (scene: TimedScene) => scene.end - 0.1;
   return (
     <>
       {openMetaphor.length > 0 && (
@@ -48,19 +66,7 @@ export function MotionChecks({ scenes, piece, set, seek, setSelected, updateScen
           <p className="font-semibold text-neg">Metáforas: no se puede generar hasta que cada una tenga su imagen de Grok.</p>
           <ul className="mt-1 space-y-1">
             {openMetaphor.map((c) => (
-              <li key={c.sceneId}>
-                <button
-                  type="button"
-                  className="text-left hover:underline"
-                  onClick={() => {
-                    const at = timeScenes(scenes).find((x) => x.id === c.sceneId);
-                    if (at) seek(at.start + 0.5);
-                    setSelected({ sceneId: c.sceneId, key: null });
-                  }}
-                >
-                  Escena {c.index + 1}: {c.problem}
-                </button>
-              </li>
+              <li key={c.sceneId}>{link(c.sceneId, null, soon, `Escena ${c.index + 1}: ${c.problem}`)}</li>
             ))}
           </ul>
         </div>
@@ -70,19 +76,7 @@ export function MotionChecks({ scenes, piece, set, seek, setSelected, updateScen
           <p className={`font-semibold ${openCode.every((c) => c.stale) ? "text-muted" : "text-neg"}`}>Escenas de código: no se puede generar hasta que estén listas.</p>
           <ul className="mt-1 space-y-1">
             {openCode.map((c, k) => (
-              <li key={`${c.sceneId}-${k}`}>
-                <button
-                  type="button"
-                  className="text-left hover:underline"
-                  onClick={() => {
-                    const at = timeScenes(scenes).find((x) => x.id === c.sceneId);
-                    if (at) seek(at.start + 0.5);
-                    setSelected({ sceneId: c.sceneId, key: null });
-                  }}
-                >
-                  {c.text}
-                </button>
-              </li>
+              <li key={`${c.sceneId}-${k}`}>{link(c.sceneId, null, soon, c.text)}</li>
             ))}
           </ul>
         </div>
@@ -94,17 +88,12 @@ export function MotionChecks({ scenes, piece, set, seek, setSelected, updateScen
             <ul className="mt-1 space-y-1">
               {openReading.map((r) => (
                 <li key={readingKey(r)} className="flex flex-wrap items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    className="text-left hover:underline"
-                    onClick={() => {
-                      const at = timeScenes(scenes).find((x) => x.id === r.sceneId);
-                      if (at) seek(at.end - 0.1);
-                      setSelected({ sceneId: r.sceneId, key: r.key === "voice" || r.key.startsWith("code:") ? null : r.key });
-                    }}
-                  >
-                    Escena {r.index + 1} · {r.label} (“{r.text.length > 40 ? `${r.text.slice(0, 40)}…` : r.text}”): queda quieto {r.has.toFixed(1)} s y necesita {r.needs.toFixed(1)} s. Hacelo entrar antes, acortalo o alargá la escena.
-                  </button>
+                  {link(
+                    r.sceneId,
+                    r.key === "voice" || r.key.startsWith("code:") ? null : r.key,
+                    late,
+                    `Escena ${r.index + 1} · ${r.label} (“${r.text.length > 40 ? `${r.text.slice(0, 40)}…` : r.text}”): queda quieto ${r.has.toFixed(1)} s y necesita ${r.needs.toFixed(1)} s. Hacelo entrar antes, acortalo o alargá la escena.`,
+                  )}
                   <button
                     type="button"
                     className="text-xs font-semibold text-muted hover:text-ink"
@@ -130,19 +119,14 @@ export function MotionChecks({ scenes, piece, set, seek, setSelected, updateScen
             <ul className="mt-1 space-y-1">
               {openFigures.map((i) => (
                 <li key={figureKey(i)} className="flex flex-wrap items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    className="text-left hover:underline"
-                    onClick={() => {
-                      const at = timeScenes(scenes).find((x) => x.id === i.sceneId);
-                      if (at) seek(at.end - 0.1);
-                      setSelected({ sceneId: i.sceneId, key: i.key === "voice" ? null : i.key });
-                    }}
-                  >
-                    {i.verify
+                  {link(
+                    i.sceneId,
+                    i.key === "voice" ? null : i.key,
+                    late,
+                    i.verify
                       ? `Escena ${i.index + 1} · ${i.label} lleva [VERIFY]: confirmalo y sacá la marca, o cambiá el texto.`
-                      : `Escena ${i.index + 1} · ${i.label}: “${i.figure}” no está en la serie («Lo que existe hoy», «Cómo se trabaja hoy») ni en el brief. Sumalo a la serie si es real, o cambialo.`}
-                  </button>
+                      : `Escena ${i.index + 1} · ${i.label}: “${i.figure}” no está en la serie («Lo que existe hoy», «Cómo se trabaja hoy») ni en el brief. Sumalo a la serie si es real, o cambialo.`,
+                  )}
                   {!i.verify && (
                     <button
                       type="button"
@@ -171,18 +155,12 @@ export function MotionChecks({ scenes, piece, set, seek, setSelected, updateScen
           <ul className="mt-1 space-y-1">
             {openConcepts.map((i) => (
               <li key={conceptKey(i)} className="flex flex-wrap items-center justify-between gap-2">
-                <button
-                  type="button"
-                  className="text-left hover:underline"
-                  onClick={() => {
-                    const at = timeScenes(scenes).find((x) => x.id === i.sceneId);
-                    if (at) seek(at.start + Math.min(1, at.seconds / 2));
-                    setSelected({ sceneId: i.sceneId, key: null });
-                  }}
-                >
-                  Escena {i.index + 1}: “{i.what}” no está en «Lo que existe hoy» (lo marcó {i.by === "ia" ? "la IA al escribir" : "la revisión"}). Marcala como
-                  concepto o simulación, o cambiá la escena.
-                </button>
+                {link(
+                  i.sceneId,
+                  null,
+                  (scene) => scene.start + Math.min(1, scene.seconds / 2),
+                  `Escena ${i.index + 1}: “${i.what}” no está en «Lo que existe hoy» (lo marcó ${i.by === "ia" ? "la IA al escribir" : "la revisión"}). Marcala como concepto o simulación, o cambiá la escena.`,
+                )}
                 <span className="flex gap-2">
                   <button type="button" className="text-xs font-semibold text-ink hover:underline" onClick={() => updateScene(i.sceneId, { disclosure: "concept" })}>
                     Concepto

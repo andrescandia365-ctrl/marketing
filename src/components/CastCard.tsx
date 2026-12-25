@@ -16,9 +16,10 @@ import {
 import { PuppetArranger } from "./PuppetArranger.tsx";
 import { PuppetPreview } from "./PuppetPreview.tsx";
 import { CastRefs } from "./CastRefs.tsx";
-import { CopyButton } from "./ScriptView.tsx";
+import { CopyButton } from "./CopyButton.tsx";
 import { api, libraryFileUrl } from "../lib/api.ts";
 import { ScreenVideoBox } from "./ScreenVideoBox.tsx";
+import { message } from "../lib/text.ts";
 // three.js (in actor.ts) loads only when a character has a rig to preview.
 const loadActor: typeof import("../lib/actor.ts").loadActor = (...args) => import("../lib/actor.ts").then((m) => m.loadActor(...args));
 import { canvasPng, findFullFigures, revokeFigures, splitFigure, type FigureFile } from "../lib/segmentAssemble.ts";
@@ -211,7 +212,7 @@ export function CastCard({
     try {
       await onImage(file);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(message(e));
     } finally {
       setBusy(false);
     }
@@ -258,7 +259,7 @@ export function CastCard({
       await onPuppetReplace(layers);
       setStatus(whole ? "Figura entera. La cabeza no gira sola." : `Cabeza y cuerpo a partir de ${figure.name}.`);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(message(e));
       setStatus("");
     } finally {
       setBusy(false);
@@ -290,7 +291,7 @@ export function CastCard({
           : `Armado con ${found.figures[0].name}.${extra}`,
       );
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(message(e));
       setStatus("");
     } finally {
       setBusy(false);
@@ -439,7 +440,7 @@ export function CastCard({
                           try {
                             await onPuppetRemove(i);
                           } catch (e) {
-                            setError(e instanceof Error ? e.message : String(e));
+                            setError(message(e));
                           } finally {
                             setBusy(false);
                           }
@@ -512,7 +513,7 @@ export function CastCard({
                       setStatus("Partes agregadas. Ponelas en su lugar y guardá.");
                       setArranging(true);
                     })
-                    .catch((err) => setError(err instanceof Error ? err.message : String(err)))
+                    .catch((err) => setError(message(err)))
                     .finally(() => setBusy(false));
                 }}
               />
@@ -576,7 +577,7 @@ export function CastCard({
                       }
                       onChange({ ...next, rig: { ...next.rig, clips } });
                     } catch (err) {
-                      setError(err instanceof Error ? err.message : String(err));
+                      setError(message(err));
                     } finally {
                       setBusy(false);
                     }

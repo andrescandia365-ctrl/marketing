@@ -17,6 +17,7 @@ import {
 import type { PieceKind } from "../../../shared/ads.ts";
 import { FILMED_NOTE } from "../../../shared/adsFilmed.ts";
 import { Button, Spinner } from "../ui.tsx";
+import { message } from "../../lib/text.ts";
 
 type Item = { key: string; file: File; kind: "video" | "image" | null; mime: ReturnType<typeof bulkMimeOf>; forced?: ForcedSlot };
 type Job = { pieceId: string; image: boolean; index: number | null; file: File; element?: "e1" | "e2" | "e3"; filmed?: boolean };
@@ -99,7 +100,7 @@ export function useBulkQueue(): BulkQueue {
         setResults((prev) => ({ ...prev, [row.item.key]: "listo" }));
       } catch (e) {
         failed++;
-        setResults((prev) => ({ ...prev, [row.item.key]: e instanceof Error ? e.message : String(e) }));
+        setResults((prev) => ({ ...prev, [row.item.key]: message(e) }));
       }
       done++;
       setProgress({ done, total: ready.length });

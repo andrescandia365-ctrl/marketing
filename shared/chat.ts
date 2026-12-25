@@ -3,6 +3,7 @@
 // pictures. Pure: the request shape, the model list with prices, the system prompt, the Claude message blocks, the
 // cost of a reply and the copy-to-claude.ai text. The server streams the reply (server/chat.ts).
 import { z } from "zod";
+import { noAccents } from "./text.ts";
 
 // The models offered in the chat, cheapest first, with their prices per million tokens (input, output, cache read).
 // Prices from the Claude API's model table (Nov 2026); the bill is the truth.
@@ -282,9 +283,7 @@ export function htmlDocument(fragment: string, title: string, opts: { csp?: bool
 // "pagina".
 export function htmlFileName(reply: string): { title: string; file: string } {
   const name = reply.match(/NOMBRE_PRODUCTO:\s*\**\s*([^\n*]+)/)?.[1]?.trim() ?? "";
-  const slug = name
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
+  const slug = noAccents(name)
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")

@@ -7,8 +7,8 @@ import { episodeTemplate } from "../../shared/episodes.ts";
 import { api, askPrompt, asks, sendAsk, type EpisodesView } from "../lib/api.ts";
 import { ClaudeHandoff } from "./ClaudeHandoff.tsx";
 import { Button, Notice, Spinner, inputClass } from "./ui.tsx";
+import { message } from "../lib/text.ts";
 
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const ep = (n: number) => `EP-${String(n).padStart(2, "0")}`;
 
 const RECORD_TEXT = {

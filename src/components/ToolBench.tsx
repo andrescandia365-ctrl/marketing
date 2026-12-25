@@ -5,9 +5,7 @@ import { useEffect, useState } from "react";
 import { api, type BenchView } from "../lib/api.ts";
 import { PROMPT_TEST_STEPS } from "../../shared/shotKit.ts";
 import { Button, Notice } from "./ui.tsx";
-
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
-const when = (at: string) => new Date(at).toLocaleString("es-AR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+import { message, when } from "../lib/text.ts";
 
 export function ToolBench() {
   const [view, setView] = useState<BenchView | null>(null);

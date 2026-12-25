@@ -23,29 +23,16 @@ import {
 import type { Reference } from "../../../shared/reference.ts";
 import type { SeriesInfo, ToolInfo } from "../../../shared/schema.ts";
 import type { StillProblem } from "../../../shared/still.ts";
-import {
-  ALIGN_LABEL,
-  ALIGNS,
-  CORNER_LABEL,
-  CORNERS,
-  PLACEMENT_LABEL,
-  PLACEMENTS,
-  STILL_FORMAT_INFO,
-  STILL_FORMATS,
-  type Corner,
-  type KeepOut,
-  type StillFormat,
-  type StillVariant,
-} from "../../../shared/stillLayout.ts";
+import { STILL_FORMAT_INFO, STILL_FORMATS, type KeepOut, type StillFormat, type StillVariant } from "../../../shared/stillLayout.ts";
 import { storeZip } from "../../../shared/storeZip.ts";
 import { ads as adsApi, adsFileUrl, api } from "../../lib/api.ts";
-import { copyText } from "../../lib/files.ts";
-import { brandFontsKey, ensureBrandFonts } from "../../lib/fonts.ts";
-import { download } from "../../lib/markdown.ts";
-import { canvasBlob, drawStill, layoutOnly, previewKey } from "../../lib/stillDraw.ts";
+import { copyText, download, loadImage } from "../../lib/files.ts";
+import { canvasBlob, drawStill, layoutOnly, previewKey, readStillPicture } from "../../lib/stillDraw.ts";
 import { Button, Field, Notice, Segmented, Spinner, inputClass } from "../ui.tsx";
 import { GenerateImage } from "../GenerateImage.tsx";
+import { AlignField, FitField, KeepOutField, PlacementField, useBrandFontsReady, VariantStrip } from "../StillControls.tsx";
 import { LevelChip } from "./pieces.tsx";
+import { message } from "../../lib/text.ts";
 
 type Props = {
   series: SeriesInfo;
@@ -56,18 +43,6 @@ type Props = {
   onState: (state: AdsState) => void;
 };
 
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
-const pct = (v: number) => Math.round(v * 100);
-
-function loadImage(src: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error("No se pudo leer esa imagen."));
-    img.src = src;
-  });
-}
-
 type Review = { variants: StillVariant[]; problems: StillProblem[]; blocking: StillProblem[]; keepOut: KeepOut; jobs: ReturnType<typeof staticJobs> };
 
 export function StaticsPanel({ series, state, tools, flags, folder, onState }: Props) {
@@ -75,7 +50,7 @@ export function StaticsPanel({ series, state, tools, flags, folder, onState }: P
   const [local, setLocal] = useState<Record<string, HookStatic>>(state.statics);
   const [pictures, setPictures] = useState<Record<string, HTMLImageElement>>({});
   const [references, setReferences] = useState<Reference[]>([]);
-  const [fontsReady, setFontsReady] = useState(false);
+  const fontsReady = useBrandFontsReady(series);
   const [copied, setCopied] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState<string>("");
   const [progress, setProgress] = useState("");
@@ -98,24 +73,11 @@ export function StaticsPanel({ series, state, tools, flags, folder, onState }: P
       .catch(() => setReferences([]));
   }, [series.id]);
 
-  useEffect(() => {
-    let alive = true;
-    ensureBrandFonts(series.id, series.brand).then((missing) => {
-      if (alive) setFontsReady(!missing.length);
-    });
-    return () => {
-      alive = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [series.id, brandFontsKey(series.brand)]);
-
   // The saved pictures, read back from estaticos/.
   useEffect(() => {
     for (const [id, st] of Object.entries(state.statics)) {
       if (!st.picture || pictures[id]) continue;
-      loadImage(adsFileUrl(series.id, st.picture.file))
-        .then((img) => setPictures((p) => ({ ...p, [id]: img })))
-        .catch(() => undefined);
+      loadImage(adsFileUrl(series.id, st.picture.file)).then((img) => img && setPictures((p) => ({ ...p, [id]: img })));
     }
     // Only when the panel opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -233,21 +195,17 @@ export function StaticsPanel({ series, state, tools, flags, folder, onState }: P
   async function uploadPicture(h: Hook, file: File) {
     setBusy(`upload:${h.id}`);
     setError("");
-    const url = URL.createObjectURL(file);
     try {
-      const img = await loadImage(url);
-      if (img.naturalWidth < 400 || img.naturalHeight < 400) throw new Error("La imagen es muy chica: bajala de Grok en su tamaño completo.");
+      const { img, whole } = await readStillPicture(file);
       const r = await adsApi.uploadStaticPicture(series.id, h.id, file, img.naturalWidth, img.naturalHeight);
       setPictures((p) => ({ ...p, [h.id]: img }));
       adopt(h, r.state);
-      const ratio = img.naturalHeight / img.naturalWidth;
       setStatus(
-        Math.abs(ratio - 16 / 9) > 0.05
-          ? `${h.id}: la imagen no es 9:16; en 9:16 va con bandas del color de la marca (la marca de agua nunca se corta).`
-          : `${h.id}: imagen cargada. Fijate que la marca de agua quede dentro del recuadro rojo.`,
+        whole
+          ? `${h.id}: imagen cargada. Fijate que la marca de agua quede dentro del recuadro rojo.`
+          : `${h.id}: la imagen no es 9:16; en 9:16 va con bandas del color de la marca (la marca de agua nunca se corta).`,
       );
     } catch (e) {
-      URL.revokeObjectURL(url);
       setError(message(e));
     } finally {
       setBusy("");
@@ -516,23 +474,8 @@ function StaticRow({
             </div>
           </div>
           <div className="flex flex-wrap items-end gap-4 text-xs">
-            <Field label="Lugar del texto" group>
-              <div className="flex flex-wrap gap-3">
-                {PLACEMENTS.map((p) => (
-                  <label key={p} className="flex items-center gap-1">
-                    <input
-                      type="checkbox"
-                      checked={st.placements.includes(p)}
-                      onChange={(e) => onPatch({ placements: e.target.checked ? [...st.placements, p] : st.placements.filter((x) => x !== p) })}
-                    />
-                    {PLACEMENT_LABEL[p]}
-                  </label>
-                ))}
-              </div>
-            </Field>
-            <Field label="Alineación" group>
-              <Segmented value={st.align} onChange={(v) => onPatch({ align: v })} options={ALIGNS.map((a) => ({ value: a, label: ALIGN_LABEL[a] }))} />
-            </Field>
+            <PlacementField value={st.placements} onChange={(placements) => onPatch({ placements })} />
+            <AlignField value={st.align} onChange={(align) => onPatch({ align })} />
             <Field label="Formatos" group>
               <div className="flex flex-wrap gap-3">
                 {STILL_FORMATS.map((f) => (
@@ -543,79 +486,10 @@ function StaticRow({
                 ))}
               </div>
             </Field>
-            <Field label="En 4:5 y 1:1" group>
-              <Segmented
-                value={st.fit}
-                onChange={(v) => onPatch({ fit: v })}
-                options={[
-                  { value: "full", label: "Cuadro completo" },
-                  { value: "crop", label: "Recortar (sin cortar la marca de agua)" },
-                ]}
-              />
-            </Field>
-            <Field label="Marca de agua" group hint="[NO SEGURO] Sale del perfil de Grok: mirá tu imagen y corregila si hace falta.">
-              <div className="flex flex-wrap items-center gap-2">
-                <select
-                  className={`${inputClass} w-auto py-1 text-xs`}
-                  value={keepOut.corner}
-                  aria-label="Esquina de la marca de agua"
-                  onChange={(e) => onPatch({ keepOut: { ...keepOut, corner: e.target.value as Corner | "none", w: keepOut.w || 0.22, h: keepOut.h || 0.07 } })}
-                >
-                  {CORNERS.map((c) => (
-                    <option key={c} value={c}>
-                      {CORNER_LABEL[c]}
-                    </option>
-                  ))}
-                  <option value="none">no tiene</option>
-                </select>
-                {keepOut.corner !== "none" && (
-                  <>
-                    <label className="flex items-center gap-1">
-                      ancho
-                      <input
-                        type="number"
-                        min={5}
-                        max={60}
-                        className={`${inputClass} w-16 py-1 text-xs`}
-                        value={pct(keepOut.w)}
-                        onChange={(e) => onPatch({ keepOut: { ...keepOut, w: Math.min(60, Math.max(5, Number(e.target.value) || 5)) / 100 } })}
-                      />
-                      %
-                    </label>
-                    <label className="flex items-center gap-1">
-                      alto
-                      <input
-                        type="number"
-                        min={3}
-                        max={60}
-                        className={`${inputClass} w-16 py-1 text-xs`}
-                        value={pct(keepOut.h)}
-                        onChange={(e) => onPatch({ keepOut: { ...keepOut, h: Math.min(60, Math.max(3, Number(e.target.value) || 3)) / 100 } })}
-                      />
-                      %
-                    </label>
-                  </>
-                )}
-              </div>
-            </Field>
+            <FitField value={st.fit} onChange={(fit) => onPatch({ fit })} />
+            <KeepOutField label="Marca de agua" hint="[NO SEGURO] Sale del perfil de Grok: mirá tu imagen y corregila si hace falta." value={keepOut} onChange={(next) => onPatch({ keepOut: next })} />
           </div>
-          {variants.length > 1 && (
-            <ul className="flex flex-wrap gap-2">
-              {variants.map((v, i) => (
-                <li key={`${v.n}-${v.headline}-${v.cta}-${v.placement}`}>
-                  <button type="button" className={`rounded border p-0.5 ${i === selected ? "border-ink" : "border-line"}`} onClick={() => setSelected(i)} title={`${v.headline} · ${v.cta}`}>
-                    <canvas
-                      ref={(el) => {
-                        thumbs.current[i] = el;
-                      }}
-                      style={{ width: 60 }}
-                    />
-                    <span className="block text-[10px] text-muted">{v.n}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
+          {variants.length > 1 && <VariantStrip variants={variants} selected={selected} onSelect={setSelected} canvases={thumbs} width={60} />}
         </div>
       )}
     </li>

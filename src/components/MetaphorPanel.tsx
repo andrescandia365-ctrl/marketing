@@ -7,6 +7,8 @@ import { METAPHOR_SETTINGS, emptyMetaphor, isMetaphorAsset, type SceneMetaphor }
 import type { MotionScene } from "../../shared/motion.ts";
 import { GenerateImage } from "./GenerateImage.tsx";
 import { Button, inputClass } from "./ui.tsx";
+import { message } from "../lib/text.ts";
+import { ShownPrompt, usePromptCopy } from "./CopyButton.tsx";
 
 export type MetaphorTools = {
   // The full prompts for Grok (the series look and the cast's @refs added), and the request for Opus.
@@ -27,26 +29,14 @@ export type MetaphorTools = {
 
 // "Copiar todos los prompts de metáforas", for the scene list's header (only when the piece has metaphor scenes).
 export function MetaphorBatchButton({ tools, count }: { tools: MetaphorTools; count: number }) {
-  const [shown, setShown] = useState<string | null>(null);
-  const [status, setStatus] = useState("");
-  async function copy() {
-    const text = tools.batch();
-    try {
-      await navigator.clipboard.writeText(text);
-      setStatus(`Copiados los prompts de ${count} metáfora${count === 1 ? "" : "s"}.`);
-      setShown(null);
-    } catch {
-      setShown(text);
-      setStatus("No pude copiar solo: seleccioná el texto de abajo y copialo.");
-    }
-  }
+  const { status, shown, copy } = usePromptCopy();
   return (
     <span className="flex flex-col items-end gap-1">
-      <Button variant="ghost" className="px-3 py-1 text-xs" onClick={() => void copy()}>
+      <Button variant="ghost" className="px-3 py-1 text-xs" onClick={() => void copy(tools.batch(), `Copiados los prompts de ${count} metáfora${count === 1 ? "" : "s"}.`)}>
         Copiar todos los prompts de metáforas
       </Button>
       {status && <span className="text-[11px] text-muted">{status}</span>}
-      {shown && <textarea readOnly className={`${inputClass} w-80 py-1.5 font-mono text-[11px]`} rows={6} value={shown} onFocus={(e) => e.target.select()} />}
+      <ShownPrompt text={shown} className="w-80 py-1.5" />
     </span>
   );
 }
@@ -60,26 +50,14 @@ type Props = {
 
 export function MetaphorPanel({ scene, tools, update, busy }: Props) {
   const m = scene.metaphor ?? emptyMetaphor();
-  const [status, setStatus] = useState("");
-  const [shown, setShown] = useState<string | null>(null);
+  const { status, setStatus, shown, copy: copyPrompt } = usePromptCopy();
   const [paste, setPaste] = useState("");
   const setMetaphor = (patch: Partial<SceneMetaphor>) => update({ metaphor: { ...m, ...patch } });
   const has = isMetaphorAsset(scene.asset) ? tools.has(scene.asset) : { image: false, clip: false };
 
-  async function copy(text: string, done: string) {
-    if (!text) {
-      setStatus("Primero escribí qué se ve en la imagen.");
-      return;
-    }
-    try {
-      await navigator.clipboard.writeText(text);
-      setStatus(done);
-      setShown(null);
-    } catch {
-      // Without clipboard access the prompt shows below to copy by hand.
-      setShown(text);
-      setStatus("No pude copiar solo: seleccioná el texto de abajo y copialo.");
-    }
+  async function copy(text: string, next: string) {
+    if (text) await copyPrompt(text, next);
+    else setStatus("Primero escribí qué se ve en la imagen.");
   }
 
   function usePaste() {
@@ -99,7 +77,7 @@ export function MetaphorPanel({ scene, tools, update, busy }: Props) {
       await tools.upload(scene.id, file);
       setStatus(file.type.startsWith("video/") ? "Clip guardado con la escena: se reproduce sin sonido desde que entra la imagen." : "Imagen guardada con la escena.");
     } catch (e) {
-      setStatus(e instanceof Error ? e.message : String(e));
+      setStatus(message(e));
     }
   }
 
@@ -196,7 +174,7 @@ export function MetaphorPanel({ scene, tools, update, busy }: Props) {
         </Button>
       </details>
       {status && <p className="text-muted">{status}</p>}
-      {shown && <textarea readOnly className={`${inputClass} py-1.5 font-mono text-[11px]`} rows={6} value={shown} onFocus={(e) => e.target.select()} />}
+      <ShownPrompt text={shown} className="py-1.5" />
     </div>
   );
 }
