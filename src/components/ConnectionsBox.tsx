@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { DROPI, PERMISSION_LABEL, type McpPermission } from "../../shared/mcp.ts";
 import { api, type ConnectionStatus } from "../lib/api.ts";
 import { Button, Notice, Spinner } from "./ui.tsx";
+import { message } from "../lib/text.ts";
 
 const PERMISSIONS: McpPermission[] = ["lectura", "cambios", "general"];
 
@@ -24,7 +25,7 @@ export function ConnectionsBox() {
         if (s?.connected || s?.error) setWaiting(false);
         return s;
       },
-      (e: unknown) => setError(e instanceof Error ? e.message : String(e)),
+      (e: unknown) => setError(message(e)),
     );
 
   useEffect(() => {
@@ -54,7 +55,7 @@ export function ConnectionsBox() {
         setWaiting(true);
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(message(e));
     } finally {
       setBusy(false);
     }
@@ -66,7 +67,7 @@ export function ConnectionsBox() {
     try {
       setTools((await api.connectionTools(DROPI.id)).tools);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(message(e));
       void refresh();
     } finally {
       setBusy(false);
@@ -98,7 +99,7 @@ export function ConnectionsBox() {
                   try {
                     setStatus((await api.setConnectionChanges(DROPI.id, e.target.checked)).status);
                   } catch (err) {
-                    setError(err instanceof Error ? err.message : String(err));
+                    setError(message(err));
                   }
                 }}
               />
@@ -123,7 +124,7 @@ export function ConnectionsBox() {
                   setStatus(r.status);
                   setTools(null);
                 } catch (e) {
-                  setError(e instanceof Error ? e.message : String(e));
+                  setError(message(e));
                 }
               }}
             >

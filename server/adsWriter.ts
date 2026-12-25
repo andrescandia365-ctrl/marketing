@@ -13,7 +13,6 @@ import {
   FORMULAS,
   HooksWireSchema,
   LEVEL_INFO,
-  LEVELS,
   MEAT_FORMATS,
   MeatsWireSchema,
   ReviewWireSchema,
@@ -59,7 +58,7 @@ function blocks(series: string, offer: Offer, tool: string | null, funnel?: stri
   const s = getSeries(series);
   if (!s) throw new WriterError(`No existe la serie "${series}".`);
   const out = [
-    `The brand's series bible (Spanish). Its "${WORKS_TODAY}" list is the only thing that may be shown as real. Its "${PRACTICES}" list is how people work today without the brand.\n\n${s.text}`,
+    `The brand's series bible (Spanish). Its "${WORKS_TODAY}" list is the only thing that may be shown as real. Its "${PRACTICES}" list is how people work today without the brand.\n\n${s.forWriter}`,
     offerBlock(offer),
   ];
   // Calendar hooks: the series' moments, nearest first (a hook may open on one, like an occasion).
@@ -371,8 +370,6 @@ export function sampleCopies(pairs: { key: string; hook: string; cta: string }[]
     })),
   };
 }
-
-export const ALL_LEVELS: Level[] = [...LEVELS];
 
 // "De producto a campaña": the product's data (pasted, or brought from the Dropi account) analysed once into the sheet,
 // the KIT_CONTRACT for the landing, the offer fields and the cast line. `method` is the series' own analysis method (the

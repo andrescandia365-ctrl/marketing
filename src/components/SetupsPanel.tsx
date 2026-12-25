@@ -4,8 +4,10 @@ import type { Board, Setup } from "../../shared/schema.ts";
 import type { CastMember } from "../../shared/series.ts";
 import type { SeriesInfo } from "../../shared/schema.ts";
 import { timeShots } from "../../shared/template.ts";
-import { CopyButton, type LibraryEntry, type MediaState } from "./ScriptView.tsx";
+import { CopyButton } from "./CopyButton.tsx";
+import type { LibraryEntry, MediaState } from "./ScriptView.tsx";
 import { Button, Spinner } from "./ui.tsx";
+import { message } from "../lib/text.ts";
 
 // The sheet flow and the extra references open from a setup only when asked, so they load then.
 const SheetBuilder = lazy(() => import("./SheetBuilder.tsx").then((m) => ({ default: m.SheetBuilder })));
@@ -80,7 +82,7 @@ function IdentityEditor({
       );
       setOpen(false);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(message(e));
     } finally {
       setBusy(false);
     }
@@ -98,7 +100,7 @@ function IdentityEditor({
           : "Deshecho: todo quedó como antes.",
       );
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(message(e));
     } finally {
       setBusy(false);
     }
@@ -208,7 +210,7 @@ function SetupRow({
     try {
       await onSaveMember!(next);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(message(e));
     }
   }
 
@@ -219,7 +221,7 @@ function SetupRow({
       await onFix(setup, kind, image);
       setFrom("");
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(message(e));
     } finally {
       setBusy(false);
     }

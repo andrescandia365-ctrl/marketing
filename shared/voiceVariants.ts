@@ -2,9 +2,9 @@
 // and the old render file name. Voices are files the person made outside the app; nothing here calls a voice API.
 // The render-file version ("l2") is RENDER_VERSION in shared/ads.ts. Callers pass it; the default matches it.
 
+import { VOICE_LEAD } from "./shotKit.ts";
+
 export const VOICE_VARIANTS_MAX = 10;
-// The voice starts this far into the piece (render.ts) and is cut at the piece's end.
-export const VOICE_LEAD = 0.15;
 export const VOICE_MAX_BYTES = 25 * 1024 * 1024;
 // A tanda this big is still allowed (the weekly limit and the 1000 cap decide), but the screen warns first.
 export const ADS_LARGE = 300;
@@ -116,7 +116,7 @@ export function formatSeconds(n: number): string {
   return String(rounded).replace(".", ",");
 }
 
-// The voice starts 0.15 s in. It runs past the piece when lead + duration is longer than the piece.
+// The voice starts VOICE_LEAD into the piece and is cut at its end. It runs past the piece when lead + duration is longer than the piece.
 export function voiceLengthWarning(variantNumber: number, voiceSeconds: number, pieceSeconds: number): string | null {
   if (!(voiceSeconds + VOICE_LEAD > pieceSeconds + 1e-3)) return null;
   return `La voz ${variantNumber} dura ${formatSeconds(voiceSeconds)} s y la pieza ${formatSeconds(pieceSeconds)} s`;

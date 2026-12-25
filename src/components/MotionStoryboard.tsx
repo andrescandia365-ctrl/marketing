@@ -3,11 +3,12 @@
 // camera. Downloads as Markdown and as one PNG sheet.
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { MotionPiece, MotionScene, MotionScript } from "../../shared/motion.ts";
-import { download, slug } from "../lib/markdown.ts";
+import { slug } from "../lib/markdown.ts";
 import type { MotionWorld } from "../lib/motion.ts";
 import { PANEL_SIZE, drawPanelFrame, soundsLine, storyboardMarkdown, storyboardName, storyboardPanels, storyboardPng, type StoryboardPanel } from "../lib/motionStoryboard.ts";
 import { VideoDeck, drawReady, latestOnly, withOwnVideos } from "../lib/screenVideo.ts";
 import { Button, Notice, Spinner } from "./ui.tsx";
+import { download } from "../lib/files.ts";
 
 type Props = {
   script: MotionScript;

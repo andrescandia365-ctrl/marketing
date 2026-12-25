@@ -2,10 +2,10 @@
 // the person downloads the sheet, attaches it in claude.ai with the copied prompt, and pastes the reply back: the same
 // parser and the same fixes (takeReview) as when a writer is connected.
 import { MAX_ROUNDS, sheetFileName } from "../../shared/motionQuality.ts";
-import { download } from "../lib/markdown.ts";
 import type { ManualRound, SheetFormat } from "../lib/motionQuality.ts";
 import { ClaudeHandoff, type Handoff } from "./ClaudeHandoff.tsx";
 import { Button, Spinner } from "./ui.tsx";
+import { download } from "../lib/files.ts";
 
 type Props = {
   manual: ManualRound | null;

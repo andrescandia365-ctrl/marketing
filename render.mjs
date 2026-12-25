@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Final render of a motion-graphics explainer, following the studio's render contract: the page paints frame t with
 // window.seek(t) (a pure function of time), and every frame goes losslessly (PNG) to ffmpeg, which encodes H.264,
-// yuv420p, CRF 16, with the piece's mix (-14 LUFS) in AAC.
+// yuv420p, CRF 16, with the piece's mix (-14 LUFS) in AAC. Since a frame depends on t alone, several pages paint at
+// once, one frame each in turn, and ffmpeg gets them in order.
 //
 // Usage (with the app running):  node render.mjs <proyecto> [vertical|horizontal|ambos] [--url http://localhost:5173]
 // The video lands in the project's folder as video-final-vertical.mp4 / video-final-horizontal.mp4. Frame 0 is the
@@ -10,7 +11,7 @@
 // Browser: Google Chrome if installed, or the one at CHROME_PATH.
 import { spawn, spawnSync } from "node:child_process";
 import { mkdtemp, rename, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { availableParallelism, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium } from "playwright-core";
 import { checkStreams, probeStreams } from "./scripts/renderCheck.mjs";
@@ -54,14 +55,24 @@ function feed(stream, data) {
   });
 }
 
-async function renderOne(browser, format, index) {
-  const vertical = format === "vertical";
-  const [width, height] = vertical ? [1080, 1920] : [1920, 1080];
-  const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
+// How many pages paint at once: half the processors (ffmpeg works on the others), from one to four.
+const PAINTERS = Math.min(4, Math.max(1, Math.floor(availableParallelism() / 2)));
+
+// A page with the piece loaded, ready to paint any frame.
+async function painter(browser, format, viewport) {
+  const page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
   await page.goto(`${url}/?render=${encodeURIComponent(project)}&format=${format}`);
   await page.waitForFunction(() => window.motionRender || window.motionRenderError, null, { timeout: 120_000 });
   const problem = await page.evaluate(() => window.motionRenderError);
   if (problem) fail(problem);
+  return page;
+}
+
+async function renderOne(browser, format, index) {
+  const vertical = format === "vertical";
+  const [width, height] = vertical ? [1080, 1920] : [1920, 1080];
+  const pages = await Promise.all(Array.from({ length: PAINTERS }, () => painter(browser, format, { width, height })));
+  const [page] = pages;
   const info = await page.evaluate(() => {
     const { width, height, fps, duration, notice, poster, srt } = window.motionRender;
     return { width, height, fps, duration, notice, poster, srt: srt ?? "" };
@@ -121,21 +132,29 @@ async function renderOne(browser, format, index) {
   ffmpeg.stderr.on("data", (d) => (errors += d.toString()));
   const finished = new Promise((done) => ffmpeg.on("close", done));
 
-  const canvas = page.locator("canvas");
   const frames = Math.round(info.duration * info.fps);
+  // frame resolves once every screen recording on screen sits on this frame's second and the frame is drawn.
+  const paint = (f) => {
+    const png = pages[f % pages.length].evaluate((t) => window.motionRender.frame(t), f === 0 ? info.poster : f / info.fps);
+    // A frame that fails is reported when its turn comes, not while an earlier one is still being written.
+    png.catch(() => undefined);
+    return png;
+  };
+  // Every page always has its next frame under way.
+  const ahead = Array.from({ length: Math.min(pages.length, frames) }, (_, f) => paint(f));
   for (let f = 0; f < frames; f++) {
-    // seek resolves once every screen recording on screen sits on this frame's second and the frame is drawn.
-    await page.evaluate((t) => window.seek(t), f === 0 ? info.poster : f / info.fps);
-    await feed(ffmpeg.stdin, await canvas.screenshot({ type: "png", animations: "disabled" }));
+    const png = await ahead.shift();
+    if (f + pages.length < frames) ahead.push(paint(f + pages.length));
+    await feed(ffmpeg.stdin, Buffer.from(png, "base64"));
     if (f % 15 === 0) console.log(`progreso ${format} ${((index + f / frames) / formats.length).toFixed(3)}`);
   }
   ffmpeg.stdin.end();
   const code = await finished;
   await page.evaluate((t) => window.seek(t), info.poster);
   // The thumbnail is written with the video, only once the video passed its check.
-  const poster = await canvas.screenshot({ type: "jpeg", quality: 92 });
+  const poster = await page.locator("canvas").screenshot({ type: "jpeg", quality: 92 });
   await rm(temp, { recursive: true, force: true });
-  await page.close();
+  await Promise.all(pages.map((p) => p.close()));
   if (code !== 0) {
     await rm(partial, { force: true });
     fail(`ffmpeg falló: ${errors.trim().split("\n").slice(-3).join(" ")}`);

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { LONG_PROMPT, promptSizeText, type PromptOnly } from "../../shared/handoff.ts";
 import { copyText } from "../lib/files.ts";
 import { Button, Spinner, inputClass } from "./ui.tsx";
+import { message } from "../lib/text.ts";
 
 // What a writer button offers without a key: the prompt for claude.ai, and what to do with the pasted reply
 // (resolves when it was used; a rejection's message is shown under the box).
@@ -43,7 +44,7 @@ export function ClaudeHandoff({ via, what, title, disabled = false, className = 
         setShow(true);
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(message(e));
     } finally {
       setBusy("");
     }
@@ -59,7 +60,7 @@ export function ClaudeHandoff({ via, what, title, disabled = false, className = 
       setCopied(false);
       setShow(false);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(message(e));
     } finally {
       setBusy("");
     }

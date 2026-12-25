@@ -1,23 +1,7 @@
 // Turns the storyboard into a video in the browser. Each shot plays its uploaded clip, or its still with a
 // slow push-in, or a colour card; shots crossfade; the caption, the speaker's name and line, and the
 // disclosure line are drawn on top. Clips' own sound can be mixed in. Encoded with WebCodecs through mediabunny, faster than real time.
-import {
-  ALL_FORMATS,
-  AudioBufferSink,
-  AudioBufferSource,
-  BlobSource,
-  BufferTarget,
-  CanvasSink,
-  CanvasSource,
-  Input,
-  Mp4OutputFormat,
-  Output,
-  QUALITY_HIGH,
-  WebMOutputFormat,
-  getFirstEncodableAudioCodec,
-  getFirstEncodableVideoCodec,
-  type WrappedCanvas,
-} from "mediabunny";
+import type { Input, WrappedCanvas } from "mediabunny";
 import type { Board, Brief, Role } from "../../shared/schema.ts";
 import { isPhoneFrame, safeRect } from "../../shared/safeZone.ts";
 import { storyTextLayout } from "../../shared/storyText.ts";
@@ -28,6 +12,8 @@ import { ensureFont } from "./fonts.ts";
 import { timeShots, totalSeconds, type TimedShot } from "../../shared/template.ts";
 import { VOICE_LEAD } from "../../shared/shotKit.ts";
 import { drawSketch, type SketchSetup } from "./sketch.ts";
+import { openVideo, videoCodec, videoLibrary, type RenderResult } from "./encode.ts";
+import { loadImage } from "./files.ts";
 
 const FPS = 30;
 const FADE = 0.35;
@@ -116,18 +102,6 @@ export type RenderOptions = {
   // Several shots are one piece (a long meat): one loudness for the whole mix. Missing: each shot is levelled on its own.
   oneLoudness?: boolean;
 };
-
-export type RenderResult = { blob: Blob; extension: string; mimeType: string; notes: string[] };
-
-function loadImage(src: string | undefined): Promise<HTMLImageElement | null> {
-  if (!src) return Promise.resolve(null);
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => resolve(null);
-    img.src = src;
-  });
-}
 
 function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
   const lines: string[] = [];
@@ -361,8 +335,6 @@ export function drawShot(
   drawOverlay(ctx, shot, speakers, t, options);
 }
 
-export { loadImage };
-
 // A still of one shot with its type on top, for the style preview. Uses the shot's image, or its colour card.
 export async function renderPreview(
   canvas: HTMLCanvasElement,
@@ -389,6 +361,7 @@ type OpenClip = { input: Input; frames: AsyncGenerator<WrappedCanvas | null, voi
 
 // Frames of a clip at exactly the times its shot needs; a clip shorter than its shot holds its last frame.
 async function openClip(blob: Blob, shot: TimedShot, w: number, h: number, fullFrame: boolean, from = 0): Promise<OpenClip> {
+  const { ALL_FORMATS, BlobSource, CanvasSink, Input } = await videoLibrary();
   const input = new Input({ source: new BlobSource(blob), formats: ALL_FORMATS });
   const track = await input.getPrimaryVideoTrack();
   if (!track) throw new Error(`El clip de la toma ${shot.index + 1} no tiene video.`);
@@ -396,7 +369,8 @@ async function openClip(blob: Blob, shot: TimedShot, w: number, h: number, fullF
     throw new Error(`Este navegador no puede leer el clip de la toma ${shot.index + 1}. Probá con Chrome o Edge.`);
   }
   const duration = await track.computeDuration();
-  const sink = new CanvasSink(track, { width: w, height: h, fit: fullFrame ? "contain" : "cover" });
+  // Each frame is painted on its shot's layer before the next is asked for: one canvas is reused for all of them.
+  const sink = new CanvasSink(track, { width: w, height: h, fit: fullFrame ? "contain" : "cover", poolSize: 1 });
   const times: number[] = [];
   const frames = Math.round((shot.end - shot.start) * FPS);
   for (let f = 0; f < frames; f++) times.push(Math.min(from + f / FPS, Math.max(duration - 1 / FPS, 0)));
@@ -497,6 +471,7 @@ async function mixSound(
       any = true;
     }
   }
+  const { ALL_FORMATS, AudioBufferSink, BlobSource, Input } = await videoLibrary();
   for (const shot of shots) {
     const m = media[shot.index] ?? {};
     const clipGain = options.clipGain?.[shot.index] ?? 1;
@@ -549,14 +524,9 @@ export async function renderVideo(
   options: RenderOptions,
   onProgress: (fraction: number) => void,
 ): Promise<RenderResult> {
-  if (typeof VideoEncoder === "undefined") {
-    throw new Error("Este navegador no puede generar video. Usá una versión reciente de Chrome, Edge o Safari.");
-  }
   const notes: string[] = [];
   const [w, h] = options.format === "vertical" ? [1080, 1920] : [1920, 1080];
-  const codec = await getFirstEncodableVideoCodec(["avc", "vp9", "av1", "vp8"], { width: w, height: h });
-  if (!codec) throw new Error("Este navegador no tiene un codificador de video disponible.");
-  const mp4 = codec === "avc";
+  const codec = await videoCodec(w, h);
 
   const total = totalSeconds(board.shots);
   // The music is decoded once: it is mixed in, and its beats can move the cuts.
@@ -586,40 +556,27 @@ export async function renderVideo(
   }
   onProgress(0.05);
 
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext("2d")!;
-  const layers = shots.map(() => {
+  // The shot on screen and the one before it (its last picture, for the crossfade), whatever the piece's length.
+  const layers = [0, 1].map(() => {
     const c = document.createElement("canvas");
     c.width = w;
     c.height = h;
-    return c.getContext("2d")!;
+    return { shot: -1, ctx: c.getContext("2d")! };
   });
 
-  const output = new Output({
-    format: mp4 ? new Mp4OutputFormat({ fastStart: "in-memory" }) : new WebMOutputFormat(),
-    target: new BufferTarget(),
-  });
-  const video = new CanvasSource(canvas, { codec, quality: QUALITY_HIGH });
-  output.addVideoTrack(video, { frameRate: FPS });
+  const file = await openVideo({ codec, width: w, height: h, fps: FPS, sound });
+  if (file.soundLost) notes.push("El sonido quedó afuera: este navegador no puede codificar audio.");
+  const { ctx } = file;
 
-  let audio: AudioBufferSource | null = null;
-  if (sound) {
-    const audioCodec = await getFirstEncodableAudioCodec(mp4 ? ["aac", "opus"] : ["opus", "vorbis"], {
-      numberOfChannels: 2,
-      sampleRate: SAMPLE_RATE,
-    });
-    if (audioCodec) {
-      audio = new AudioBufferSource({ codec: audioCodec, quality: QUALITY_HIGH });
-      output.addAudioTrack(audio);
-    } else notes.push("El sonido quedó afuera: este navegador no puede codificar audio.");
-  }
-
-  await output.start();
-  if (audio && sound) await audio.add(sound);
-
-  const open = new Map<number, OpenClip>();
+  // The clip of the shot on screen. The one before is closed as its shot ends: a long piece never keeps every clip's
+  // decoder and frames in memory.
+  let clip = null as OpenClip | null;
+  const closeClip = async () => {
+    const done = clip;
+    clip = null;
+    await done?.frames.return(undefined);
+    done?.input.dispose();
+  };
   try {
     const frames = Math.round(total * FPS);
     for (let f = 0; f < frames; f++) {
@@ -629,16 +586,18 @@ export async function renderVideo(
         0,
       );
       const shot = shots[i];
-      const layer = layers[i];
-      const clip = media[shot.index]?.clip;
+      const own = media[shot.index];
+      const now = layers[i % 2];
+      const layer = now.ctx;
+      if (now.shot !== i) {
+        now.shot = i;
+        layer.clearRect(0, 0, w, h);
+        await closeClip();
+        if (own?.clip) clip = await openClip(own.clip, shot, w, h, options.fullFrame, Math.max(0, own.clipFrom ?? 0));
+      }
 
       if (clip) {
-        let reader = open.get(i);
-        if (!reader) {
-          reader = await openClip(clip, shot, w, h, options.fullFrame, Math.max(0, media[shot.index]?.clipFrom ?? 0));
-          open.set(i, reader);
-        }
-        const next = await reader.frames.next();
+        const next = await clip.frames.next();
         if (!next.done && next.value) {
           layer.fillStyle = "#000";
           layer.fillRect(0, 0, w, h);
@@ -650,30 +609,21 @@ export async function renderVideo(
 
       ctx.globalAlpha = 1;
       if (i > 0 && !options.hardCuts?.[i] && t - shot.start < FADE) {
-        ctx.drawImage(layers[i - 1].canvas, 0, 0);
+        const before = layers[(i - 1) % 2];
+        if (before.shot === i - 1) ctx.drawImage(before.ctx.canvas, 0, 0);
         ctx.globalAlpha = (t - shot.start) / FADE;
       }
       ctx.drawImage(layer.canvas, 0, 0);
       ctx.globalAlpha = 1;
-      if (!media[shot.index]?.finished) drawOverlay(ctx, shot, options.speakers, t, options);
+      if (!own?.finished) drawOverlay(ctx, shot, options.speakers, t, options);
 
-      await video.add(t, 1 / FPS);
+      await file.frame();
       if (f % 15 === 0) onProgress(0.05 + 0.95 * (f / frames));
     }
-    await output.finalize();
   } finally {
-    for (const reader of open.values()) {
-      await reader.frames.return(undefined);
-      reader.input.dispose();
-    }
+    await closeClip();
   }
+  const result = await file.finish(notes);
   onProgress(1);
-
-  const mimeType = mp4 ? "video/mp4" : "video/webm";
-  return {
-    blob: new Blob([output.target.buffer!], { type: mimeType }),
-    extension: mp4 ? "mp4" : "webm",
-    mimeType,
-    notes,
-  };
+  return result;
 }

@@ -25,6 +25,7 @@ import {
 import { api, libraryFileUrl } from "../lib/api.ts";
 import { pictureForReview } from "../lib/files.ts";
 import { Button, Notice, Segmented, Spinner, inputClass } from "./ui.tsx";
+import { message } from "../lib/text.ts";
 
 const IMAGE_EXT = /\.(png|jpe?g|webp|gif|heic|heif|bmp|tiff?|avif)$/i;
 
@@ -118,7 +119,7 @@ export function ScreenBatch({
         const { member } = await api.addScreen(seriesId, file, file.name, cleanScreenName(file.name), size ? guessDevice(size.w, size.h) : undefined);
         onCast((all) => [...all.filter((m) => m.id !== member.id), member]);
       } catch (e) {
-        failed.push({ file: file.name, reason: e instanceof Error ? e.message : String(e) });
+        failed.push({ file: file.name, reason: message(e) });
       }
     }
     setFailures(failed);
@@ -149,7 +150,7 @@ export function ScreenBatch({
       setRemoved([]);
       onSeries?.(series);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(message(e));
     }
   }
 
@@ -173,7 +174,7 @@ export function ScreenBatch({
         const s = reply.screen;
         update(m.id, (cur, all) => ({ ...renameScreen(cur, s.name || cur.name, all), identity: s.shows || cur.identity, ...(s.device && { device: s.device }) }));
       } catch (e) {
-        setError(`${m.name}: ${e instanceof Error ? e.message : String(e)}`);
+        setError(`${m.name}: ${message(e)}`);
         break;
       }
     }
@@ -248,7 +249,7 @@ export function ScreenBatch({
       setOffers(worksTodayOffers(confirmed, worksLines).map((o) => ({ ...o, on: false })));
       onSeries?.(series);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(message(e));
     } finally {
       setProgress(null);
     }

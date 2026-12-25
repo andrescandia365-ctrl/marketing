@@ -3,6 +3,7 @@
 // (one constant, quoted by the prompt and enforced by the runner in src/lib/codeSandbox.ts), the paste cleaning, the
 // static validator, and the checks on the texts the code says it drew (reading holds, the 9:16 safe zone, [VERIFY]).
 // Pure: no DOM, no clock.
+import { fingerprint } from "./text.ts";
 
 // How long one frame may take inside the sandbox before it counts as too slow, and how long the app waits for an
 // answer before it tears the sandbox down (an endless loop never answers).
@@ -242,15 +243,9 @@ export function sampleTimes(seconds: number, step = CODE_SAMPLE_STEP): number[] 
   return Array.from({ length: n }, (_, k) => Math.round(k * step * 1000) / 1000);
 }
 
-// A short fingerprint (FNV-1a) of what the samples depend on.
+// A fingerprint of what the samples depend on.
 export function codeSig(parts: unknown): string {
-  const text = JSON.stringify(parts);
-  let h = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) {
-    h ^= text.charCodeAt(i);
-    h = Math.imul(h, 0x01000193);
-  }
-  return (h >>> 0).toString(16);
+  return fingerprint(JSON.stringify(parts));
 }
 
 // What the sampled texts depend on: the code, its pictures, the format, the scene's length and its words.

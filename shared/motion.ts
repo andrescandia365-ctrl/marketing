@@ -9,6 +9,7 @@ import { pickClip, type ScreenClip } from "./screenVideo.ts";
 import { codeHolds, codeReveals, codeTexts, type SceneCode } from "./codeScene.ts";
 import { isMetaphorAsset, pickMetaphor, type SceneMetaphor } from "./metaphor.ts";
 import { HookElementWireSchema, normalizeHookElements, type HookElement } from "./hookElements.ts";
+import { fingerprint } from "./text.ts";
 
 export const MOTION_TEMPLATES = ["hook", "screen", "zoom", "type", "character", "callouts", "steps", "beforeAfter", "contradiction", "notify", "flow", "slots", "metaphor", "product", "stat", "logo", "code"] as const;
 export type MotionTemplate = (typeof MOTION_TEMPLATES)[number];
@@ -614,13 +615,7 @@ export type BeyondFlag = { what: string; by: "ia" | "revisor"; sig: string };
 export function showsSig(scene: Pick<MotionScene, "template" | "title" | "text" | "items" | "asset" | "assetB" | "voice"> & { metaphor?: SceneMetaphor }): string {
   const asset = isMetaphorAsset(scene.asset) ? "" : scene.asset;
   const moment = scene.template === "metaphor" ? [(scene.metaphor?.image ?? "").trim()] : [];
-  const text = JSON.stringify([scene.template, scene.title.trim(), scene.text.trim(), scene.items.map((i) => i.trim()), asset, scene.assetB, scene.voice.trim(), ...moment]);
-  let h = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) {
-    h ^= text.charCodeAt(i);
-    h = Math.imul(h, 0x01000193);
-  }
-  return (h >>> 0).toString(16);
+  return fingerprint(JSON.stringify([scene.template, scene.title.trim(), scene.text.trim(), scene.items.map((i) => i.trim()), asset, scene.assetB, scene.voice.trim(), ...moment]));
 }
 
 // The scene with a flag for what it shows beyond today (empty `what`: unchanged).

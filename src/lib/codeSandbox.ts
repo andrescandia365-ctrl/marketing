@@ -45,9 +45,10 @@ import {
   type MascotPose,
   type MascotResult,
 } from "../../shared/mascot.ts";
-import { BLUR_SUBFRAMES, blurSamples, cutPush, pushOf, timeScenes, type MotionScript, type TimedScene } from "../../shared/motion.ts";
+import { BLUR_SUBFRAMES, blurSamples, cutPush, pushOf, type MotionScript, type TimedScene } from "../../shared/motion.ts";
 import { safeRect } from "../../shared/safeZone.ts";
-import { floorOf, mascotPoseAt, sceneAt, type CodeFrames, type MotionAsset, type MotionWorld } from "./motion.ts";
+import { floorOf, mascotPoseAt, sceneAt, timedScenes, type CodeFrames, type MotionAsset, type MotionWorld } from "./motion.ts";
+import { message } from "./text.ts";
 
 // ── The sandbox ────────────────────────────────────────────────────────────────────────────────────────────────
 // The person's code never runs in the iframe's own document: a document can navigate itself away (sandbox and CSP do
@@ -652,7 +653,7 @@ async function assetBitmaps(names: string[], assets: Record<string, MotionAsset>
 // Which code scene frames frame t of the piece draws (scene id, scene time): the scene on screen and, while it comes
 // in, the one before at its end; with the motion blur, for every subframe.
 export function codeNeeds(script: MotionScript, t: number, blur = false): { scene: TimedScene; lt: number }[] {
-  const scenes = timeScenes(script.scenes);
+  const scenes = timedScenes(script.scenes);
   if (!scenes.some((s) => s.template === "code")) return [];
   const push = cutPush(script.tone);
   const times = blur ? blurSamples(script.scenes, push, t).map((s) => s.at) : [t];
@@ -676,7 +677,7 @@ export function codeNeeds(script: MotionScript, t: number, blur = false): { scen
 // series' code mascot hosts, on screen or leaving during the push, for every blur subframe. The same pose drawMotionFrame
 // asks for (mascotPoseAt), so the frame is in hand under the same key.
 export function mascotNeeds(script: MotionScript, t: number, world: MotionWorld, vertical: boolean, blur = false): { t: number; pose: MascotPose }[] {
-  const scenes = timeScenes(script.scenes);
+  const scenes = timedScenes(script.scenes);
   if (!scenes.some((s) => s.template === "character" && s.asset === MASCOT_ASSET)) return [];
   const push = cutPush(script.tone);
   const times = blur ? blurSamples(script.scenes, push, t).map((s) => s.at) : [t];
@@ -780,7 +781,7 @@ export class CodeDeck implements CodeFrames {
           throw new Error(`No cargó la fuente ${[...missing.map((f) => `«${f}»`), ...fontErrors.map((f) => `«${f}»`)].join(", ")} en la escena de código: el render se frena para no salir con otra letra.`);
       }
     })().catch((e: unknown) => {
-      entry.problem = e instanceof Error ? e.message : String(e);
+      entry.problem = message(e);
       runner.dispose();
     });
     this.entries.set(key, entry);
@@ -807,7 +808,7 @@ export class CodeDeck implements CodeFrames {
       await runner.whenReady();
       await runner.init(mascotInfo(world.brand, mascot, MASCOT_FRAME), [], []);
     })().catch((e: unknown) => {
-      entry.problem = e instanceof Error ? e.message : String(e);
+      entry.problem = message(e);
       runner.dispose();
     });
     this.entries.set(key, entry);
@@ -856,7 +857,7 @@ export class CodeDeck implements CodeFrames {
       }
       if (got.bitmap) this.keep(e, key, got.bitmap);
     } catch (err) {
-      e.problem = err instanceof Error ? err.message : String(err);
+      e.problem = message(err);
     }
   }
   private fetch(e: Entry, lt: number): Promise<void> {
@@ -965,7 +966,7 @@ export class CodeDeck implements CodeFrames {
   async check(script: MotionScript, world: MotionWorld, size?: { w: number; h: number }): Promise<{ index: number; problem: string }[]> {
     const format = size ? formatOf(size.w, size.h) : this.opts.format;
     const out: { index: number; problem: string }[] = [];
-    const timed = timeScenes(script.scenes);
+    const timed = timedScenes(script.scenes);
     for (const scene of timed.filter((s) => s.template === "code")) {
       const failed = this.errorOf(scene, format, script.tone);
       if (failed) {
@@ -1011,7 +1012,7 @@ export class CodeDeck implements CodeFrames {
     const sig = samplesSig(scene, "vertical", tone, mascot ? mascotSig(mascot.source) : undefined);
     let samples = scene.code?.samples?.sig === sig ? scene.code.samples : null;
     if (!samples) {
-      const test = await sampleRunner(e.runner, scene.seconds, { w, h }, sig).catch((err: unknown) => ({ problems: [{ message: err instanceof Error ? err.message : String(err), fatal: true }], samples: null }));
+      const test = await sampleRunner(e.runner, scene.seconds, { w, h }, sig).catch((err: unknown) => ({ problems: [{ message: message(err), fatal: true }], samples: null }));
       const fatal = test.problems.find((p) => p.fatal);
       if (fatal || !test.samples) return fatal?.message ?? "no se pudo probar en 9:16";
       samples = test.samples;
@@ -1052,7 +1053,7 @@ export async function sampleRunner(runner: CodeRunner, seconds: number, size: { 
     try {
       got = await runner.frame(t);
     } catch (e) {
-      problems.push({ message: e instanceof Error ? e.message : String(e), fatal: true });
+      problems.push({ message: message(e), fatal: true });
       return { problems, samples: null, slowest };
     }
     got.bitmap?.close?.();
@@ -1118,7 +1119,7 @@ export async function testCode(
     if (withMascot && !runner.hasMascot) result.problems.push({ message: "La mascota de la serie no cargó en esta escena (su código tiene un error): probala de nuevo en Editar serie.", fatal: false });
     return { ...result, problems: [...problems, ...result.problems] };
   } catch (e) {
-    return { problems: [...problems, { message: e instanceof Error ? e.message : String(e), fatal: true }], samples: null, slowest: 0 };
+    return { problems: [...problems, { message: message(e), fatal: true }], samples: null, slowest: 0 };
   } finally {
     runner.dispose();
   }
@@ -1154,7 +1155,7 @@ export async function testMascot(
     return { problems: [...problems, ...checkMascotSamples(results)], shots, slowest };
   } catch (e) {
     for (const s of shots) s.bitmap?.close?.();
-    return { problems: [...problems, { message: e instanceof Error ? e.message : String(e), fatal: true }], shots: [], slowest };
+    return { problems: [...problems, { message: message(e), fatal: true }], shots: [], slowest };
   } finally {
     runner.dispose();
   }

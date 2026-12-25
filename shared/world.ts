@@ -4,6 +4,7 @@
 // their own depth (parallax). It must never hurt reading: every tone keeps the brand's text and accent contrast
 // (worldPalette, measured with contrastRatio), and the small "busy" shapes are left out wherever the scene's words sit
 // (busyClear). Pure: the renderer (src/lib/motion.ts) draws what this returns.
+import { mulberry32 } from "./seeded.ts";
 import { CONTRAST_ACCENT, CONTRAST_TEXT, STEP_DOWN_CONTRAST, contrastRatio, mixHex, stepDownColour, type Brand } from "./series.ts";
 
 export const WORLD_PLACES = ["store", "street", "home", "desk"] as const;
@@ -113,21 +114,10 @@ export type WorldShape = {
   group?: number;
 };
 
-function rng(seed: number): () => number {
-  let a = (seed >>> 0) || 1;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 // The place's shapes for a w×h frame and a seed (the piece's), back to front. The floor and the big planes reach well
 // past the frame so the camera, the parallax and "Pasar a través" never uncover an edge.
 export function worldShapes(place: WorldPlace, w: number, h: number, seed: number): WorldShape[] {
-  const r = rng(seed * 7919 + WORLD_PLACES.indexOf(place) * 104729 + 13);
+  const r = mulberry32(seed * 7919 + WORLD_PLACES.indexOf(place) * 104729 + 13);
   const vertical = h > w;
   const u = Math.min(w, h);
   const out: WorldShape[] = [];

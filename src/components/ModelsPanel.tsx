@@ -9,10 +9,9 @@ import { api, type DemucsStatus } from "../lib/api.ts";
 import { totalTokens, type KindAverage, type UsageEntry } from "../../shared/usage.ts";
 import { costText } from "../../shared/mediaModels.ts";
 import { Button, Notice, Spinner, inputClass } from "./ui.tsx";
+import { message } from "../lib/text.ts";
 
 const EFFORT_LABEL: Record<string, string> = { low: "Bajo", medium: "Medio", high: "Alto", xhigh: "Muy alto", max: "Máximo" };
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
-
 type Choice = { provider: string; model: string };
 
 export function ModelsPanel({ onClose, onChanged }: { onClose: () => void; onChanged: () => void }) {

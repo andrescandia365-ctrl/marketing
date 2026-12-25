@@ -31,13 +31,8 @@ import {
 } from "../../shared/still.ts";
 import { STILL_SAMPLE_COPIES, STILL_SAMPLE_MENU, STILL_SAMPLE_PRODUCT } from "../../shared/stillSample.ts";
 import {
-  ALIGN_LABEL,
-  ALIGNS,
-  CORNER_LABEL,
-  CORNERS,
   MAX_VARIANTS,
   PLACEMENT_LABEL,
-  PLACEMENTS,
   STILL_FORMAT_INFO,
   STILL_FORMATS,
   ctaLines,
@@ -45,20 +40,20 @@ import {
   gridCount,
   headlineLines,
   variantGrid,
-  type Corner,
   type StillFormat,
   type StillVariant,
 } from "../../shared/stillLayout.ts";
 import { storeZip } from "../../shared/storeZip.ts";
 import { api, projectFileUrl } from "../lib/api.ts";
-import { copyText } from "../lib/files.ts";
-import { brandFontsKey, ensureBrandFonts } from "../lib/fonts.ts";
-import { download, slug } from "../lib/markdown.ts";
-import { canvasBlob, drawStill, layoutOnly } from "../lib/stillDraw.ts";
+import { copyText, download, loadImage } from "../lib/files.ts";
+import { slug } from "../lib/markdown.ts";
+import { canvasBlob, drawStill, layoutOnly, readStillPicture } from "../lib/stillDraw.ts";
 import { Button, Field, Notice, Segmented, Spinner, inputClass } from "./ui.tsx";
+import { AlignField, FitField, KeepOutField, PlacementField, useBrandFontsReady, VariantStrip } from "./StillControls.tsx";
 import { FloorTag } from "./EmbudoPicker.tsx";
 import { HookElementsPanel } from "./HookElementsPanel.tsx";
 import type { HookElement } from "../../shared/hookElements.ts";
+import { message } from "../lib/text.ts";
 
 export type StillOpen = { key: string; initial: { piece: unknown } | null };
 
@@ -72,18 +67,6 @@ type Props = {
   onSaveStatus: (status: "saving" | "saved" | "error") => void;
   onSeries?: (series: SeriesInfo[]) => void;
 };
-
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
-const pct = (v: number) => Math.round(v * 100);
-
-function loadImage(src: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error("No se pudo leer esa imagen."));
-    img.src = src;
-  });
-}
 
 // A box to paste Opus' reply in: read with the strict parser, problems listed by block.
 function PasteBox({ label, onRead }: { label: string; onRead: (text: string) => string[] }) {
@@ -228,7 +211,7 @@ export function StillStudio({ projectId, brief, series, tools, initial, aiReady,
   const [piece, setPiece] = useState<StillPiece>(() => migrateStill(initial?.piece, toolKeepOut));
   const [fields, setFields] = useState<SeriesFields | null>(null);
   const [picture, setPicture] = useState<HTMLImageElement | null>(null);
-  const [fontsReady, setFontsReady] = useState(false);
+  const fontsReady = useBrandFontsReady(series);
   const [busy, setBusy] = useState<"" | "menu" | "copy" | "upload" | "export">("");
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
@@ -247,24 +230,10 @@ export function StillStudio({ projectId, brief, series, tools, initial, aiReady,
       .catch(() => setFields(null));
   }, [series.id]);
 
-  // The brand fonts: the export waits for them and is blocked if they do not load.
-  useEffect(() => {
-    let alive = true;
-    ensureBrandFonts(series.id, series.brand).then((missing) => {
-      if (alive) setFontsReady(!missing.length);
-    });
-    return () => {
-      alive = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [series.id, brandFontsKey(series.brand)]);
-
   // The saved picture, read back from the project folder.
   useEffect(() => {
     if (!projectId || !piece.picture || picture) return;
-    loadImage(projectFileUrl(projectId, piece.picture.file))
-      .then(setPicture)
-      .catch(() => setError("No se pudo leer la imagen guardada. Subila de nuevo."));
+    loadImage(projectFileUrl(projectId, piece.picture.file)).then((img) => (img ? setPicture(img) : setError("No se pudo leer la imagen guardada. Subila de nuevo.")));
     // Only when a project opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId]);
@@ -408,19 +377,16 @@ export function StillStudio({ projectId, brief, series, tools, initial, aiReady,
   async function uploadPicture(file: File) {
     setBusy("upload");
     setError("");
-    const url = URL.createObjectURL(file);
     try {
-      const img = await loadImage(url);
-      if (img.naturalWidth < 400 || img.naturalHeight < 400) throw new Error("La imagen es muy chica: bajala de Grok en su tamaño completo.");
+      const { img, whole } = await readStillPicture(file);
       setPicture(img);
       let saved = "";
       if (projectId) saved = (await api.uploadMedia(projectId, STILL_PICTURE, "image", file)).file;
       update({ picture: { file: saved, w: img.naturalWidth, h: img.naturalHeight } });
-      const ratio = img.naturalHeight / img.naturalWidth;
       setStatus(
-        Math.abs(ratio - 16 / 9) > 0.05
-          ? "La imagen no es 9:16: en 9:16 va con bandas del color de la marca (nunca se recorta la marca de agua)."
-          : "Imagen cargada. Fijate que la marca de agua quede dentro del recuadro rojo.",
+        whole
+          ? "Imagen cargada. Fijate que la marca de agua quede dentro del recuadro rojo."
+          : "La imagen no es 9:16: en 9:16 va con bandas del color de la marca (nunca se recorta la marca de agua).",
       );
     } catch (e) {
       setError(message(e));
@@ -581,61 +547,13 @@ export function StillStudio({ projectId, brief, series, tools, initial, aiReady,
             )}
           </div>
           <div className="flex flex-wrap items-end gap-4 text-xs">
-            <Field label="Marca de agua de la herramienta" group hint="[NO SEGURO] La esquina sale del perfil de Grok: mirá tu imagen y corregila si hace falta.">
-              <div className="flex flex-wrap items-center gap-2">
-                <select
-                  className={`${inputClass} w-auto py-1 text-xs`}
-                  value={piece.keepOut.corner}
-                  aria-label="Esquina de la marca de agua"
-                  onChange={(e) => update({ keepOut: { ...piece.keepOut, corner: e.target.value as Corner | "none", w: piece.keepOut.w || 0.22, h: piece.keepOut.h || 0.07 } })}
-                >
-                  {CORNERS.map((c) => (
-                    <option key={c} value={c}>
-                      {CORNER_LABEL[c]}
-                    </option>
-                  ))}
-                  <option value="none">no tiene</option>
-                </select>
-                {piece.keepOut.corner !== "none" && (
-                  <>
-                    <label className="flex items-center gap-1">
-                      ancho
-                      <input
-                        type="number"
-                        min={5}
-                        max={60}
-                        className={`${inputClass} w-16 py-1 text-xs`}
-                        value={pct(piece.keepOut.w)}
-                        onChange={(e) => update({ keepOut: { ...piece.keepOut, w: Math.min(60, Math.max(5, Number(e.target.value) || 5)) / 100 } })}
-                      />
-                      %
-                    </label>
-                    <label className="flex items-center gap-1">
-                      alto
-                      <input
-                        type="number"
-                        min={3}
-                        max={60}
-                        className={`${inputClass} w-16 py-1 text-xs`}
-                        value={pct(piece.keepOut.h)}
-                        onChange={(e) => update({ keepOut: { ...piece.keepOut, h: Math.min(60, Math.max(3, Number(e.target.value) || 3)) / 100 } })}
-                      />
-                      %
-                    </label>
-                  </>
-                )}
-              </div>
-            </Field>
-            <Field label="En 4:5 y 1:1" group>
-              <Segmented
-                value={piece.fit}
-                onChange={(v) => update({ fit: v })}
-                options={[
-                  { value: "full", label: "Cuadro completo" },
-                  { value: "crop", label: "Recortar (sin cortar la marca de agua)" },
-                ]}
-              />
-            </Field>
+            <KeepOutField
+              label="Marca de agua de la herramienta"
+              hint="[NO SEGURO] La esquina sale del perfil de Grok: mirá tu imagen y corregila si hace falta."
+              value={piece.keepOut}
+              onChange={(keepOut) => update({ keepOut })}
+            />
+            <FitField value={piece.fit} onChange={(fit) => update({ fit })} />
           </div>
         </div>
       )}
@@ -656,23 +574,8 @@ export function StillStudio({ projectId, brief, series, tools, initial, aiReady,
             </Field>
           </div>
           <div className="flex flex-wrap items-end gap-4 text-sm">
-            <Field label="Lugar del texto" group>
-              <div className="flex flex-wrap gap-3">
-                {PLACEMENTS.map((p) => (
-                  <label key={p} className="flex items-center gap-1">
-                    <input
-                      type="checkbox"
-                      checked={piece.placements.includes(p)}
-                      onChange={(e) => update({ placements: e.target.checked ? [...piece.placements, p] : piece.placements.filter((x) => x !== p) })}
-                    />
-                    {PLACEMENT_LABEL[p]}
-                  </label>
-                ))}
-              </div>
-            </Field>
-            <Field label="Alineación" group>
-              <Segmented value={piece.align} onChange={(v) => update({ align: v })} options={ALIGNS.map((a) => ({ value: a, label: ALIGN_LABEL[a] }))} />
-            </Field>
+            <PlacementField value={piece.placements} onChange={(placements) => update({ placements })} />
+            <AlignField value={piece.align} onChange={(align) => update({ align })} />
           </div>
           <div className="space-y-1 rounded-lg border border-line p-2">
             <p className="text-xs font-semibold">Más textos con Opus</p>
@@ -708,21 +611,7 @@ export function StillStudio({ projectId, brief, series, tools, initial, aiReady,
           {variants.length > 0 ? (
             <div className="flex flex-wrap items-start gap-4">
               <canvas ref={big} className="rounded border border-line" style={{ width: 360 }} aria-label="Vista previa" />
-              <ul className="flex max-w-xl flex-wrap gap-2">
-                {variants.map((v, i) => (
-                  <li key={`${v.n}-${v.headline}-${v.cta}-${v.placement}`}>
-                    <button type="button" className={`rounded border p-0.5 ${i === selected ? "border-ink" : "border-line"}`} onClick={() => setSelected(i)} title={`${v.headline} · ${v.cta}`}>
-                      <canvas
-                        ref={(el) => {
-                          thumbs.current[i] = el;
-                        }}
-                        style={{ width: 80 }}
-                      />
-                      <span className="block text-[10px] text-muted">{v.n}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
+              <VariantStrip variants={variants} selected={selected} onSelect={setSelected} canvases={thumbs} width={80} className="max-w-xl" />
             </div>
           ) : (
             <p className="text-sm text-muted">Escribí al menos un título.</p>

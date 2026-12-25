@@ -11,7 +11,6 @@ import {
   planApply,
   proposeNext,
   rowsForVoice,
-  undoChanges,
   undoSkipNote,
   undoStatusPlan,
   undoVoicePlan,
@@ -276,15 +275,6 @@ test("apply archives a loser and approves a pending winner, and undo restores a 
   }, { H12: ["v1", "v3"] });
   assert.deepEqual(again.status, []);
   assert.deepEqual(again.voices, []);
-  const back = undoChanges(plan);
-  assert.deepEqual(
-    back.status.map((s) => [s.id, s.to]),
-    [
-      ["H12", "pending"],
-      ["H4", "approved"],
-    ],
-  );
-  assert.equal(back.voices[0].restore, null);
   const missing = proposeNext({ pieces: [hook("H8")], rows: [] });
   assert.equal(missing.lines[0].action, "leave");
   assert.deepEqual(planApply(missing, [{ id: "H8", status: "approved" }], {}, {}).status, []);

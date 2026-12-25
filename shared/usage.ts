@@ -97,11 +97,6 @@ export function addTokens(a: Tokens | null, b: Tokens | null): Tokens | null {
 export const totalTokens = (t: Tokens) => t.input + t.cacheRead + t.cacheWrite + t.output;
 
 // Adds an entry and keeps the newest `max`, oldest first.
-export function pushUsage(log: UsageEntry[], entry: UsageEntry, max = USAGE_LOG_MAX): UsageEntry[] {
-  const next = [...log, entry];
-  return next.length > max ? next.slice(next.length - max) : next;
-}
-
 // What a saved log file holds, kept only where its shape is right (an older or hand-edited file never breaks the panel).
 export function readUsageLog(raw: unknown, max = USAGE_LOG_MAX): UsageEntry[] {
   const list = isObject(raw) && Array.isArray(raw.entries) ? raw.entries : Array.isArray(raw) ? raw : [];

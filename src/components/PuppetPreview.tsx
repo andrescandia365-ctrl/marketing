@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import type { MotionGesture } from "../../shared/motion.ts";
 import type { Puppet } from "../../shared/series.ts";
 import { libraryFileUrl } from "../lib/api.ts";
-import { loadImage } from "../lib/motionProject.ts";
 import { buildPuppet, drawPuppet, puppetPose, type PuppetAsset } from "../lib/puppet.ts";
+import { loadImage } from "../lib/files.ts";
 
 const LOOP: MotionGesture[] = ["present", "wave", "point", "cheer", "surprise"];
 const EACH = 3.2;

@@ -15,7 +15,8 @@ import type { MotionOpen } from "./components/MotionStudio.tsx";
 import type { AdSeed } from "../shared/adsFromExplainer.ts";
 import type { StillOpen } from "./components/StillStudio.tsx";
 import { ProjectsPanel } from "./components/ProjectsPanel.tsx";
-import { DirectionLog, StoryNotes, type LibraryEntry } from "./components/ScriptView.tsx";
+import type { LibraryEntry } from "./components/ScriptView.tsx";
+import { DirectionLog, StoryNotes } from "./components/StoryNotes.tsx";
 import { StoryView } from "./components/StoryView.tsx";
 import { WritersRoom } from "./components/WritersRoom.tsx";
 import { HookVariants } from "./components/HookVariants.tsx";
@@ -24,7 +25,6 @@ import { MOVE_LABEL } from "../shared/moves.ts";
 import { replaceLine } from "../shared/punch.ts";
 import type { RoomCard } from "../shared/room.ts";
 import { Button, Lazy, Notice, Spinner } from "./components/ui.tsx";
-import { ProductionView } from "./components/ProductionView.tsx";
 import { AdsSection } from "./components/AdsSection.tsx";
 import { CHAT_EVENT } from "./lib/chatHandoff.ts";
 import { AppHeader, type Section } from "./components/AppHeader.tsx";
@@ -32,15 +32,17 @@ import { useProject } from "./useProject.ts";
 import { toolsRefCap } from "../shared/castRefs.ts";
 import { ads as adsApi, api, askPrompt, asks, libraryFileUrl, type ProjectSummary } from "./lib/api.ts";
 import { ClaudeHandoff } from "./components/ClaudeHandoff.tsx";
-import { pictureForReview, readImageFile } from "./lib/files.ts";
-import { download, pieceToMarkdown, slug, storyToMarkdown, type LogEntry } from "./lib/markdown.ts";
+import { download, pictureForReview, readImageFile } from "./lib/files.ts";
+import { pieceToMarkdown, slug, storyToMarkdown, type LogEntry } from "./lib/markdown.ts";
 import { storyFonts } from "../shared/brandFonts.ts";
 import { registerBrandFonts } from "./lib/fonts.ts";
 import { commitHookElements, previousFrom, type HookElement } from "../shared/hookElements.ts";
+import { message } from "./lib/text.ts";
 
-// The studios, the storyboard and the panels behind a button load the first time they are opened (the video panel too,
-// from ProductionView), so the brief (the first screen) does not wait for the video, audio and 3D code.
+// The studios, the storyboard, production and the panels behind a button load the first time they are opened, so the
+// brief (the first screen) does not wait for the video, audio and 3D code.
 const BoardView = lazy(() => import("./components/BoardView.tsx").then((m) => ({ default: m.BoardView })));
+const ProductionView = lazy(() => import("./components/ProductionView.tsx").then((m) => ({ default: m.ProductionView })));
 const MotionStudio = lazy(() => import("./components/MotionStudio.tsx").then((m) => ({ default: m.MotionStudio })));
 const LyricStudio = lazy(() => import("./components/LyricStudio.tsx").then((m) => ({ default: m.LyricStudio })));
 const StillStudio = lazy(() => import("./components/StillStudio.tsx").then((m) => ({ default: m.StillStudio })));
@@ -94,8 +96,6 @@ function loadBrief(): Brief {
   }
   return EMPTY_BRIEF;
 }
-
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 // The direction log notes a reply that came from claude.ai by copy and paste.
 const fromClaude = (result: { pasted?: boolean }) => (result.pasted ? " · respuesta pegada de claude.ai" : "");
@@ -1191,35 +1191,37 @@ export function App() {
         )}
 
         {step === "production" && story && board && (
-          <ProductionView
-            pieceBrief={pieceBrief}
-            story={story}
-            board={board}
-            status={status}
-            setStatus={setStatus}
-            pieceSeries={pieceSeries}
-            pieceTool={pieceTool}
-            toolName={toolName}
-            library={library}
-            libraryVersion={libraryVersion}
-            setLibraryVersion={setLibraryVersion}
-            log={log}
-            addLog={addLog}
-            audio={audio}
-            setAudio={setAudio}
-            provider={provider}
-            setProvider={setProvider}
-            project={files}
-            renderMedia={renderMedia}
-            modes={modes}
-            setBoard={setBoard}
-            setupUndo={setupUndo}
-            setSetupUndo={setSetupUndo}
-            setError={setError}
-            reviewMedia={reviewMedia}
-            sent={sent}
-            sendToAds={sendToAds}
-          />
+          <Lazy>
+            <ProductionView
+              pieceBrief={pieceBrief}
+              story={story}
+              board={board}
+              status={status}
+              setStatus={setStatus}
+              pieceSeries={pieceSeries}
+              pieceTool={pieceTool}
+              toolName={toolName}
+              library={library}
+              libraryVersion={libraryVersion}
+              setLibraryVersion={setLibraryVersion}
+              log={log}
+              addLog={addLog}
+              audio={audio}
+              setAudio={setAudio}
+              provider={provider}
+              setProvider={setProvider}
+              project={files}
+              renderMedia={renderMedia}
+              modes={modes}
+              setBoard={setBoard}
+              setupUndo={setupUndo}
+              setSetupUndo={setSetupUndo}
+              setError={setError}
+              reviewMedia={reviewMedia}
+              sent={sent}
+              sendToAds={sendToAds}
+            />
+          </Lazy>
         )}
       </div>
       </>

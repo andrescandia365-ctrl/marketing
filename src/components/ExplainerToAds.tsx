@@ -17,6 +17,8 @@ import {
 } from "../../shared/adsFromExplainer.ts";
 import { ads as adsApi, projectFileUrl } from "../lib/api.ts";
 import { Button, Notice, Segmented, Spinner, inputClass } from "./ui.tsx";
+import { message } from "../lib/text.ts";
+import { secondsText } from "../../shared/text.ts";
 
 type Props = {
   series: string;
@@ -31,8 +33,6 @@ type Props = {
   preferId?: string | null;
 };
 
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
-const s1 = (n: number) => `${(Math.round(n * 10) / 10).toString().replace(".", ",")} s`;
 const videoLabel = (v: ExplainerVideo) =>
   `${v.final ? "Render final" : "Generado en el navegador"} ${v.format === "vertical" ? "9:16" : "16:9"}${v.file.endsWith(".webm") ? " (.webm)" : ""}`;
 
@@ -125,7 +125,7 @@ export function ExplainerToAds({ series, projectId, format, spans, version, pref
       });
       setState(r.state);
       setTarget(r.pieceId);
-      setDone(`Listo: ${r.pieceId} usa este video de ${s1(r.fit.start)} a ${s1(r.fit.end)}. Su render en caché se borró: se arma de nuevo en la próxima tanda o al probar un anuncio en Publicidad.`);
+      setDone(`Listo: ${r.pieceId} usa este video de ${secondsText(r.fit.start)} a ${secondsText(r.fit.end)}. Su render en caché se borró: se arma de nuevo en la próxima tanda o al probar un anuncio en Publicidad.`);
     } catch (e) {
       setError(message(e));
     } finally {
@@ -207,7 +207,7 @@ export function ExplainerToAds({ series, projectId, format, spans, version, pref
                   <label key={t.piece.id} className="flex items-start gap-2 text-xs">
                     <input type="radio" name="explainer-target" checked={target === t.piece.id} onChange={() => setTarget(t.piece.id)} />
                     <span>
-                      <b className="font-mono">{t.piece.id}</b> · {s1(t.piece.seconds)} · {t.piece.text.slice(0, 90)}
+                      <b className="font-mono">{t.piece.id}</b> · {secondsText(t.piece.seconds)} · {t.piece.text.slice(0, 90)}
                       {t.piece.text.length > 90 ? "…" : ""}
                       {t.hasClip && <span className="text-touch"> · ya tiene clip{t.fromExplainer ? " de un explicativo" : ""}: se reemplaza</span>}
                     </span>
@@ -257,7 +257,7 @@ export function ExplainerToAds({ series, projectId, format, spans, version, pref
                         }}
                         onBlur={() => setTypedSeconds(String(adSeconds))}
                       />{" "}
-                      s ({share < 1 ? "sin segundos" : s1(share)} de {EXPLAINER_KIND_LABEL[kind]})
+                      s ({share < 1 ? "sin segundos" : secondsText(share)} de {EXPLAINER_KIND_LABEL[kind]})
                     </span>
                   </label>
                 )}

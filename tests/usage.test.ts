@@ -6,7 +6,6 @@ import {
   chatUsage,
   chunkUsage,
   claudeUsage,
-  pushUsage,
   readUsageLog,
   totalTokens,
   usageAverages,
@@ -112,13 +111,7 @@ const entry = (kind: string, total: number | null, ok = true): UsageEntry => ({
   ok,
 });
 
-test("the log keeps the newest 200 and averages each kind over finished requests with tokens", () => {
-  let log: UsageEntry[] = [];
-  for (let i = 0; i < 205; i++) log = pushUsage(log, { ...entry("Historia", 1000), at: String(i) });
-  assert.equal(log.length, 200);
-  assert.equal(log[0].at, "5");
-  assert.equal(log.at(-1)!.at, "204");
-
+test("each kind is averaged over finished requests with tokens", () => {
   const avg = usageAverages([entry("Historia", 10000), entry("Historia", 14000), entry("Historia", 99999, false), entry("Storyboard", null), entry("Menú de temas", 3000)]);
   assert.deepEqual(
     avg.map((a) => [a.kind, a.count, a.total]),

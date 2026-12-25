@@ -1,26 +1,13 @@
 // Draws and encodes lyric videos: a soft, moving colour background (or the piece's own photo or video), the line
 // being sung with the karaoke fill, its entrance, the key words bigger, and the romanization or translation under
 // it. The same drawing feeds the live preview and the encoder (WebCodecs through mediabunny).
-import {
-  ALL_FORMATS,
-  AudioBufferSource,
-  BlobSource,
-  BufferTarget,
-  CanvasSink,
-  CanvasSource,
-  Input,
-  Mp4OutputFormat,
-  Output,
-  QUALITY_HIGH,
-  WebMOutputFormat,
-  getFirstEncodableAudioCodec,
-  getFirstEncodableVideoCodec,
-} from "mediabunny";
+import type { CanvasSink, Input } from "mediabunny";
 import { LYRIC_FONT_FAMILY, elementWindow, type LyricElement, type LyricLine, type LyricMotif, type LyricPiece } from "../../shared/lyrics.ts";
 import { isPhoneFrame, safeRect } from "../../shared/safeZone.ts";
 import { drawPlateFrame } from "./plateDraw.ts";
 import { drawLayers, type MotionAsset } from "./motion.ts";
-import { findBeats, type RenderResult } from "./render.ts";
+import { findBeats } from "./render.ts";
+import { openVideo, videoCodec, videoLibrary, type RenderResult } from "./encode.ts";
 import { NO_PULSE, layerHits, lyricPulse, pulseAt, type LyricPulse } from "../../shared/lyricPulse.ts";
 import { STILL, pieceActs, shakeAt, stretchAt, type WordAct } from "../../shared/lyricAct.ts";
 
@@ -558,14 +545,9 @@ export async function renderLyricVideo(
   // The Reloj's kick grid, when it has one; else the pulse follows the master's peaks.
   grid: { usable: boolean; kicks: number[]; downbeats: number[] } | null = null,
 ): Promise<RenderResult> {
-  if (typeof VideoEncoder === "undefined") {
-    throw new Error("Este navegador no puede generar video. Usá una versión reciente de Chrome, Edge o Safari.");
-  }
   const notes: string[] = [];
   const [w, h] = videoSize(piece.format);
-  const codec = await getFirstEncodableVideoCodec(["avc", "vp9", "av1", "vp8"], { width: w, height: h });
-  if (!codec) throw new Error("Este navegador no tiene un codificador de video disponible.");
-  const mp4 = codec === "avc";
+  const codec = await videoCodec(w, h);
 
   const full = await decodeSong(song);
   const from = Math.min(Math.max(0, piece.from), full.duration - 1);
@@ -574,27 +556,6 @@ export async function renderLyricVideo(
   const beats = lyricPulse(grid?.usable && grid.kicks.length ? [] : songBeats(full), grid);
   await loadLyricFonts(piece);
   onProgress(0.03);
-
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext("2d")!;
-
-  const output = new Output({
-    format: mp4 ? new Mp4OutputFormat({ fastStart: "in-memory" }) : new WebMOutputFormat(),
-    target: new BufferTarget(),
-  });
-  const video = new CanvasSource(canvas, { codec, quality: QUALITY_HIGH });
-  output.addVideoTrack(video, { frameRate: FPS });
-  const audioCodec = await getFirstEncodableAudioCodec(mp4 ? ["aac", "opus"] : ["opus", "vorbis"], {
-    numberOfChannels: 2,
-    sampleRate: SAMPLE_RATE,
-  });
-  let audio: AudioBufferSource | null = null;
-  if (audioCodec) {
-    audio = new AudioBufferSource({ codec: audioCodec, quality: QUALITY_HIGH });
-    output.addAudioTrack(audio);
-  } else notes.push("La canción quedó afuera: este navegador no puede codificar audio.");
 
   const useMedia = piece.style.background === "media";
   const layerAssets: MotionAsset[] = (background.layers ?? []).map((img, k) => ({ image: img, width: img.naturalWidth, height: img.naturalHeight, name: `layer:${k}` }));
@@ -608,15 +569,17 @@ export async function renderLyricVideo(
   }
   const frames = Math.round((to - from) * FPS);
   // The own clips play one after the other, in a loop, under the whole song.
+  const lib = await videoLibrary();
   const inputs: Input[] = [];
   const tracks: { sink: CanvasSink; duration: number }[] = [];
   for (const clip of useMedia ? (background.clips ?? []) : []) {
-    const input = new Input({ source: new BlobSource(clip), formats: ALL_FORMATS });
+    const input = new lib.Input({ source: new lib.BlobSource(clip), formats: lib.ALL_FORMATS });
     inputs.push(input);
     const track = await input.getPrimaryVideoTrack();
     if (track && (await track.canDecode())) {
       const duration = Math.max(await track.computeDuration(), 1 / FPS);
-      tracks.push({ sink: new CanvasSink(track, { width: w, height: h, fit: piece.fullFrame ? "contain" : "cover" }), duration });
+      // Each frame is painted before the next is asked for: one canvas is reused for all of them.
+      tracks.push({ sink: new lib.CanvasSink(track, { width: w, height: h, fit: piece.fullFrame ? "contain" : "cover", poolSize: 1 }), duration });
     } else notes.push("Este navegador no puede leer uno de los videos de fondo; se saltó.");
   }
   // Which clip each frame shows, and each clip's own times in the order they are needed.
@@ -633,8 +596,8 @@ export async function renderLyricVideo(
   const readers = tracks.map((t, k) => t.sink.canvasesAtTimestamps(clipFrames[k]));
   if (useMedia && !still && !readers.length) notes.push("No hay foto ni video de fondo; se usó el fondo orgánico.");
 
-  await output.start();
-  if (audio) await audio.add(sound);
+  const file = await openVideo({ codec, width: w, height: h, fps: FPS, sound });
+  if (file.soundLost) notes.push("La canción quedó afuera: este navegador no puede codificar audio.");
   try {
     for (let f = 0; f < frames; f++) {
       const t = from + f / FPS;
@@ -643,16 +606,15 @@ export async function renderLyricVideo(
         const next = await readers[order[f]].next();
         if (!next.done && next.value) bg = { source: next.value.canvas, width: w, height: h };
       }
-      drawLyricFrame(ctx, w, h, t, piece, bg, beats, layerAssets, glyphs, cuts);
-      await video.add(f / FPS, 1 / FPS);
+      drawLyricFrame(file.ctx, w, h, t, piece, bg, beats, layerAssets, glyphs, cuts);
+      await file.frame();
       if (f % 15 === 0) onProgress(0.03 + 0.97 * (f / frames));
     }
-    await output.finalize();
   } finally {
     for (const reader of readers) await reader.return(undefined);
     for (const input of inputs) input.dispose();
   }
+  const result = await file.finish(notes);
   onProgress(1);
-  const mimeType = mp4 ? "video/mp4" : "video/webm";
-  return { blob: new Blob([output.target.buffer!], { type: mimeType }), extension: mp4 ? "mp4" : "webm", mimeType, notes };
+  return result;
 }

@@ -4,7 +4,8 @@
 // following the voice.
 import type { MotionGesture, MotionTone } from "../../shared/motion.ts";
 import { PUPPET_FACES, PUPPET_MOUTHS, PUPPET_VIEWS, type BrandMotion, type Puppet, type PuppetPlace, type PuppetRole } from "../../shared/series.ts";
-import { mulberry32, noise } from "./motion.ts";
+import { mulberry32, noise } from "../../shared/seeded.ts";
+import { noAccents } from "../../shared/text.ts";
 
 type Box = { x: number; y: number; w: number; h: number };
 // The sheet's alternates: swapped in by the pose, never part of the front figure's size.
@@ -289,10 +290,7 @@ const FACE_WORDS: [Expression, RegExp][] = [
   ["worried", /\b(preocup|ansios|nervios|trist|frustr|cansad|agobi|estresad|mied|angusti|molest|enojad|hart|apurad|worr|anxi|nervous|sad|tired|stress|afraid|scared|fear|annoy|angry|upset|overwhelm|tense)/g],
 ];
 export function expressionFor(emotion: string): Expression {
-  const text = emotion
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "");
+  const text = noAccents(emotion.toLowerCase());
   let best: Expression = "neutral";
   let at = Infinity;
   for (const [face, words] of FACE_WORDS) {

@@ -20,9 +20,9 @@ import {
   screensBlock,
   screensForWriter,
   uniqueScreenId,
-  uniqueScreenRef,
   worksTodayOffers,
 } from "../shared/screenBatch.ts";
+import { uniqueRef } from "../shared/castRefs.ts";
 import { CastMemberSchema, EMPTY_SERIES, markdownToSeries, seriesToMarkdown, type CastMember } from "../shared/series.ts";
 
 const member = (id: string, over: Partial<CastMember> = {}): CastMember =>
@@ -60,8 +60,8 @@ test("ids and @refs never repeat, any case, extra references included", () => {
   assert.equal(uniqueScreenId("Pantalla 4", []), "pantalla-4");
   assert.equal(uniqueScreenId("Señal y Configuración de la app para el local con un nombre largo", []).length <= 40, true);
   const cast = [member("a", { ref: "StockBuscar" }), member("b", { kind: "character", ref: "Marta", refs: [{ ref: "STOCKBUSCAR2", label: "x", image: "" }] })];
-  assert.equal(uniqueScreenRef("Stock buscar", cast), "StockBuscar3");
-  assert.equal(uniqueScreenRef("Caja", cast), "Caja");
+  assert.equal(uniqueRef("Stock buscar", cast), "StockBuscar3");
+  assert.equal(uniqueRef("Caja", cast), "Caja");
   // Batch: each new member counts the ones before it.
   let all: CastMember[] = [];
   for (const f of ["caja.png", "caja.jpg", "IMG_1.png", "IMG_2.png"]) all = [...all, screenMember({ fileName: f }, all)];

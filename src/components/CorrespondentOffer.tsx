@@ -3,6 +3,7 @@ import type { Brief, SeriesInfo, Story } from "../../shared/schema.ts";
 import { correspondentMember, inventedCorrespondent } from "../../shared/segment.ts";
 import { api } from "../lib/api.ts";
 import { Button } from "./ui.tsx";
+import { message } from "../lib/text.ts";
 
 // A story "Con corresponsal" in a series with none: the writer invented one. One click adds it to the cast as the
 // series' correspondent, so the next pieces bring back the same person.
@@ -20,7 +21,7 @@ export function CorrespondentOffer({ story, brief, series, onSeries }: { story: 
       const { series: list } = await api.addCorrespondent(series.id, correspondentMember(found, series.cast));
       onSeries(list);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(message(e));
     } finally {
       setBusy(false);
     }

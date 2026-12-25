@@ -21,12 +21,12 @@ import {
 } from "../../../shared/ads.ts";
 import { adsCountWarning, formatSeconds, newVoiceIds, usableVoiceIds, voiceCutBlock, voicePicks, type VoiceSelection } from "../../../shared/voiceVariants.ts";
 import { adsFileUrl } from "../../lib/api.ts";
-import { download } from "../../lib/markdown.ts";
 import { copyChunks, copyPairs, freshCopies, type PastedCopy } from "../../../shared/adsHandoff.ts";
 import { ClaudeHandoff, type Handoff } from "../ClaudeHandoff.tsx";
 import { Button, Notice, Spinner } from "../ui.tsx";
 import { PartsHandoff } from "./PartsHandoff.tsx";
 import { LevelChip, Tag } from "./pieces.tsx";
+import { download } from "../../lib/files.ts";
 
 export type RenderProgress = { stage: "pieces" | "ads" | "csv" | "voices" | "convert"; done: number; total: number; current: string; errors: string[] };
 

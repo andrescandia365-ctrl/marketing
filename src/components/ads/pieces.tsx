@@ -1,20 +1,7 @@
 // Shared bits of the Publicidad section: level chips and the card that shows and edits one piece (hook, meat or CTA)
 // with its prompts and its clip or image.
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import {
-  ANGLE_LABEL,
-  FORMULA_LABEL,
-  LEVELS,
-  LEVEL_INFO,
-  MEAT_FORMAT_LABEL,
-  PIECE_LABEL,
-  clipSecondsFor,
-  countWords,
-  wordsFor,
-  type Level,
-  type Piece,
-  type PieceStatus,
-} from "../../../shared/ads.ts";
+import { ANGLE_LABEL, FORMULA_LABEL, LEVELS, LEVEL_INFO, MEAT_FORMAT_LABEL, clipSecondsFor, countWords, wordsFor, type Level, type Piece, type PieceStatus } from "../../../shared/ads.ts";
 import { imageSaveLine, slotName, videoSaveLine } from "../../../shared/adsBulk.ts";
 import { continuityNote, grokSequence, sequencePromptText, sequencePromptsFromPiece } from "../../../shared/adsSequence.ts";
 import type { MediaModelInfo } from "../../../shared/mediaModels.ts";
@@ -27,31 +14,12 @@ import { FILMED_NOTE } from "../../../shared/adsFilmed.ts";
 import { formatSeconds, nextVoiceId, voiceLengthWarning, voiceNumber, VOICE_VARIANTS_MAX } from "../../../shared/voiceVariants.ts";
 import { buildCopyPrompt } from "../../../shared/prompt.ts";
 import type { Brief } from "../../../shared/schema.ts";
-import { CopyButton } from "../ScriptView.tsx";
+import { CopyButton } from "../CopyButton.tsx";
 import { Button, Spinner, inputClass } from "../ui.tsx";
 import { FloorTag } from "../EmbudoPicker.tsx";
 import { tagFloor } from "../../../shared/funnel.ts";
 import type { ElementSet, HookElement } from "../../../shared/hookElements.ts";
-
-export type ClipFile = { url: string; blob: Blob; name: string; duration: number; from?: number };
-export type VoiceClip = ClipFile & { id: string; cutOk?: boolean };
-export type PieceMediaState = {
-  image?: string;
-  clip?: ClipFile;
-  clips?: (ClipFile | null)[];
-  // The single voice, mirrored while the piece has exactly one (the old render reads this blob).
-  voice?: ClipFile;
-  voices?: VoiceClip[];
-  voiceSeq?: number;
-  voiceErrors?: string[];
-  loading?: boolean;
-  voiceLoading?: boolean;
-  error?: string;
-  elements?: Partial<Record<"e1" | "e2" | "e3", { image?: string; clip?: ClipFile }>>;
-};
-
-// A voice starts 0.15 s into its piece (render.ts) and is cut at the piece's end.
-export const VOICE_START = 0.15;
+import type { PieceMediaState, VoiceClip } from "../../lib/adsMedia.ts";
 
 const LEVEL_CHIP: Record<Level, string> = {
   1: "bg-neg-soft text-neg border-neg/40",
@@ -178,7 +146,7 @@ type CardProps = {
   // «Lo generé afuera»: the models run by hand on a website, and where the notes go ("ads:<series>").
   webModels?: WebModel[];
   spendProject?: string;
-  onRemoveMedia: (kind: "image" | "clip" | "voice") => void;
+  onRemoveMedia: (kind: "image" | "clip") => void;
   onUploadVoices: (files: File[]) => void;
   onReplaceVoice: (vid: string, file: File) => void;
   onRenameVoice: (vid: string, name: string) => void;
@@ -623,8 +591,6 @@ export function PieceCard({
           <Tag title={longVoice ? "La voz no entra: se corta al final de la pieza" : "Voz"}>
             <span className={longVoice ? "text-neg" : ""}>voz {formatSeconds(voices[0].duration)} s</span>
           </Tag>
-        ) : media?.voice ? (
-          <Tag>voz {formatSeconds(media.voice.duration)} s</Tag>
         ) : (
           <Tag>solo subtítulo</Tag>
         )}
@@ -828,5 +794,3 @@ export function PieceCard({
     </article>
   );
 }
-
-export const kindTitle = (kind: Piece["kind"]) => PIECE_LABEL[kind];

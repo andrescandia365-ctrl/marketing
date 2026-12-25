@@ -4,17 +4,9 @@
 import { useEffect, useState } from "react";
 import type { AdsMedia, Hook } from "../../../shared/ads.ts";
 import { recordingRows, recordingText, type RecordingRow } from "../../../shared/adsFilmed.ts";
-import { copyText } from "../../lib/files.ts";
+import { downloadText } from "../../lib/files.ts";
 import { Button } from "../ui.tsx";
-
-function download(text: string, name: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
+import { CopyButton } from "../CopyButton.tsx";
 
 function Prompter({ rows, onClose }: { rows: RecordingRow[]; onClose: () => void }) {
   const [i, setI] = useState(0);
@@ -68,7 +60,6 @@ export function RecordingList({ hooks, media, seriesName, seriesId }: { hooks: H
   const [open, setOpen] = useState(false);
   const [missing, setMissing] = useState(false);
   const [prompter, setPrompter] = useState(false);
-  const [copied, setCopied] = useState(false);
   const rows = recordingRows(hooks, media, missing);
   const all = recordingRows(hooks, media);
   const done = all.filter((r) => r.done).length;
@@ -93,21 +84,10 @@ export function RecordingList({ hooks, media, seriesName, seriesId }: { hooks: H
             <Button className="px-2 py-1 text-xs" disabled={!rows.length} onClick={() => setPrompter(true)}>
               Leer en pantalla grande
             </Button>
-            <Button variant="secondary" className="px-2 py-1 text-xs" disabled={!rows.length} onClick={() => download(recordingText(seriesName, rows), `lista-para-grabar-${seriesId}.txt`)}>
+            <Button variant="secondary" className="px-2 py-1 text-xs" disabled={!rows.length} onClick={() => downloadText(recordingText(seriesName, rows), `lista-para-grabar-${seriesId}.txt`)}>
               Bajar .txt
             </Button>
-            <Button
-              variant="ghost"
-              className="px-2 py-1 text-xs"
-              disabled={!rows.length}
-              onClick={async () => {
-                await copyText(recordingText(seriesName, rows));
-                setCopied(true);
-                setTimeout(() => setCopied(false), 1500);
-              }}
-            >
-              {copied ? "Copiado ✓" : "Copiar"}
-            </Button>
+            <CopyButton variant="ghost" className="px-2 py-1 text-xs" disabled={!rows.length} text={recordingText(seriesName, rows)} />
           </div>
           <p className="text-muted">
             Celular en vertical, con la cámara del teléfono (sin filtros ni apps que agreguen su logo). Un archivo por hook con el nombre de la lista; al subirlos con «Subir clips en lote», prendé «Son grabaciones mías (sin IA)».

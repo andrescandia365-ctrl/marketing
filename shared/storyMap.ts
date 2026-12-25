@@ -6,6 +6,7 @@
 import type { Story } from "./schema.ts";
 import { quoted, runnerLandings } from "./checks.ts";
 import { spokenSeconds } from "./template.ts";
+import { noAccents } from "./text.ts";
 
 export const GAP_SECONDS = 8;
 // A line never takes less than this on screen, even when it is two words.
@@ -17,10 +18,7 @@ export type MapGap = { from: number; to: number; afterRow: number };
 export type StoryMap = { rows: MapRow[]; total: number; gaps: MapGap[]; unplaced: string[] };
 
 const norm = (s: string) =>
-  s
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
+  noAccents(s.toLowerCase())
     .replace(/[^\p{L}\p{N} ]+/gu, " ")
     .replace(/\s+/g, " ")
     .trim();

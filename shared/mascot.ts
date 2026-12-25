@@ -274,7 +274,6 @@ export const mascotKey = (t: number, pose: MascotPose) => `${t.toFixed(4)}|${cod
 
 // ── The static check ───────────────────────────────────────────────────────────────────────────────────────────
 const definesMascot = (code: string) => /\bfunction\s+drawMascot\s*\(|\b(?:const|let|var)\s+drawMascot\s*=/.test(stripComments(code));
-export const redefinesMascot = definesMascot;
 
 // Colours in the code (#rgb or #rrggbb) that are not the brand's, a step of one toward another, black or white.
 // Halftone and dither steps are mixes of two palette colours, so a colour near any such mix is fine.

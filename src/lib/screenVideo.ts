@@ -3,9 +3,9 @@
 // stays a pure function of t: drawMotionFrame only reads the players, and every capture that must be exact (the render
 // page, the in-browser render, the poster, the contact sheet, the storyboard) waits for each player's 'seeked' first
 // (ready). The live preview lets the players run with the mix's clock and puts them back when they drift (follow).
-import { cutPush, timeScenes, type MotionScript, type TimedScene } from "../../shared/motion.ts";
+import { cutPush, type MotionScript } from "../../shared/motion.ts";
 import { needsSeek, videoPlan, type VideoNeed } from "../../shared/screenVideo.ts";
-import type { MotionAsset, MotionWorld, VideoFrames } from "./motion.ts";
+import { timedScenes, type MotionAsset, type MotionWorld, type VideoFrames } from "./motion.ts";
 import { isMetaphorAsset } from "../../shared/metaphor.ts";
 
 // What the deck needs of a <video> (a test passes a fake one).
@@ -60,14 +60,6 @@ export function waitFor(el: VideoLike, ok: string[], bad: string[], ms = SEEK_TI
     for (const e of bad) el.addEventListener(e, no);
     const timer = setTimeout(no, ms);
   });
-}
-
-// The script's scenes as they play, worked out once per script.
-const timedOf = new WeakMap<MotionScript, TimedScene[]>();
-function timed(script: MotionScript): TimedScene[] {
-  let t = timedOf.get(script);
-  if (!t) timedOf.set(script, (t = timeScenes(script.scenes)));
-  return t;
 }
 
 export class VideoDeck implements VideoFrames {
@@ -146,7 +138,7 @@ export class VideoDeck implements VideoFrames {
 
   // What frame t needs from the recordings.
   plan(script: MotionScript, t: number): VideoNeed[] {
-    return videoPlan(timed(script), cutPush(script.tone), t, (asset) => this.sources[asset]?.seconds);
+    return videoPlan(timedScenes(script.scenes), cutPush(script.tone), t, (asset) => this.sources[asset]?.seconds);
   }
 
   // Frame-accurate: every player frame t shows is sought to its second and has its frame before this resolves, so a

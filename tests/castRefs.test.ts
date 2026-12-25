@@ -10,7 +10,10 @@ import {
   cropOutputSize,
   defaultFaceRect,
   extraRefName,
+  freeId,
   memberRefCount,
+  newMember,
+  nextNumber,
   rectFromDrag,
   refFileName,
   referenceCap,
@@ -18,6 +21,7 @@ import {
   shotReferences,
   toImagePoint,
   toolsRefCap,
+  uniqueRef,
 } from "../shared/castRefs.ts";
 import { CastMemberSchema, EMPTY_SERIES, markdownToSeries, seriesToMarkdown } from "../shared/series.ts";
 
@@ -120,4 +124,16 @@ test("a cast member saved before references and views loads with none, and keeps
   const back = markdownToSeries(seriesToMarkdown({ ...EMPTY_SERIES, name: "Prueba", cast: [member] }), "prueba");
   assert.deepEqual(back.cast[0].refs, member.refs);
   assert.deepEqual(back.cast[0].views, member.views);
+});
+
+test("a new member starts empty, with an id and an @ref nobody in the series has", () => {
+  const cast = [newMember({ id: "producto-1", name: "Taza", ref: "Taza", kind: "product", refs: [{ ref: "Taza2", label: "Asa", image: "a.png" }] }), newMember({ id: "marta", name: "Marta", ref: "Marta", kind: "character" })];
+  assert.deepEqual(CastMemberSchema.parse(cast[1]), cast[1]);
+  assert.deepEqual([cast[1].image, cast[1].identity, cast[1].puppet.layers, cast[1].refs], ["", "", [], []]);
+  assert.equal(uniqueRef("taza", cast), "Taza3", "the extra references count too");
+  assert.equal(uniqueRef("Vela", cast), "Vela");
+  assert.equal(freeId("marta", cast), "marta-2");
+  assert.equal(freeId("lugar", cast), "lugar");
+  assert.equal(nextNumber("producto", cast), 2);
+  assert.equal(nextNumber("producto", [...cast, newMember({ id: "producto-3", name: "x", ref: "X", kind: "product" })]), 4);
 });

@@ -19,6 +19,7 @@ test("the parts behind a click still download on demand", () => {
       "src/App.tsx",
       [
         "./components/BoardView.tsx",
+        "./components/ProductionView.tsx",
         "./components/MotionStudio.tsx",
         "./components/LyricStudio.tsx",
         "./components/StillStudio.tsx",

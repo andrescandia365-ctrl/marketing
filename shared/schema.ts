@@ -116,7 +116,6 @@ const TopicWire = z.object({
 export type Topic = Omit<z.infer<typeof TopicWire>, "lines" | "moves"> & { lines: Line[]; moves: Move[] };
 
 const ChecklistItemSchema = z.object({ item: z.string(), pass: z.boolean(), note: z.string() });
-export type ChecklistItem = z.infer<typeof ChecklistItemSchema>;
 
 export const StoryWireSchema = z.object({
   problem: PROBLEM,
@@ -390,7 +389,6 @@ export const ShotWireSchema = z.object({
     )
     .describe("Continuous takes only: the timed beats inside the shot, in order, covering it. Empty for a one-line shot."),
 });
-export type TimelineBeat = z.infer<typeof ShotWireSchema>["timeline"][number];
 export const SHOT_KINDS = ["single", "transform", "screen"] as const;
 export type ShotKind = (typeof SHOT_KINDS)[number];
 

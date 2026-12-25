@@ -1,6 +1,6 @@
 // Steps 2 and 3: meats (3–5, by format, neutral opening) and CTAs (1–3, four things each), written against the
 // approved hooks of the chosen levels.
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
   LEVEL_INFO,
   MEAT_FORMATS,
@@ -22,7 +22,7 @@ import { exactFloor, levelsOf as floorLevels } from "../../../shared/funnel.ts";
 import { EmbudoPicker } from "../EmbudoPicker.tsx";
 import { Button, Notice, Spinner } from "../ui.tsx";
 import { PartsHandoff } from "./PartsHandoff.tsx";
-import { rememberCount, rememberedCount, takePreset } from "../../lib/handoffWalk.ts";
+import { MoreActions, useCount } from "./PanelParts.tsx";
 import { LevelPicker } from "./pieces.tsx";
 
 type Props<T extends Meat | Cta> = {
@@ -54,16 +54,8 @@ export function PiecesPanel<T extends Meat | Cta>({ kind, pieces, hooks, levels,
   const isMeat = kind === "meat";
   const chosen = levelsOf(levels);
   const recipe = [...new Set(chosen.flatMap((l) => LEVEL_INFO[l].meats))];
-  const countKey = `${walkKey}:${kind}-count`;
-  const [count, setCountState] = useState(() => rememberedCount(countKey, presetCount ?? (isMeat ? 4 : 2)));
-  const setCount = (n: number) => {
-    setCountState(n);
-    rememberCount(countKey, n);
-  };
-  useEffect(() => {
-    if (takePreset(countKey, presetCount)) setCount(Math.min(isMeat ? 8 : 5, presetCount!));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [presetCount, isMeat, countKey]);
+  const max = isMeat ? 8 : 5;
+  const [count, setCount] = useCount(`${walkKey}:${kind}-count`, presetCount, isMeat ? 4 : 2, max);
   const [formats, setFormats] = useState<MeatFormat[]>([]);
   const shareKind = isMeat ? "meat" : "cta";
   const pieceSeconds = pieceShare(seconds, shareKind, split);
@@ -85,10 +77,10 @@ export function PiecesPanel<T extends Meat | Cta>({ kind, pieces, hooks, levels,
             <input
               type="number"
               min={1}
-              max={isMeat ? 8 : 5}
+              max={max}
               className="ml-2 w-20 rounded-lg border border-line px-2 py-1"
               value={count}
-              onChange={(e) => setCount(Math.max(1, Math.min(isMeat ? 8 : 5, Number(e.target.value) || 1)))}
+              onChange={(e) => setCount(Math.max(1, Math.min(max, Number(e.target.value) || 1)))}
             />
             <span className="ml-2 text-xs text-muted">{isMeat ? "3 a 5" : "1 a 3"}</span>
           </label>
@@ -161,16 +153,7 @@ export function PiecesPanel<T extends Meat | Cta>({ kind, pieces, hooks, levels,
             disabled={busy || Boolean(blocked)}
           />
         )}
-        {(extra || onMotionBatch) && (
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            {extra}
-            {onMotionBatch && (
-              <Button variant="secondary" className="px-2 py-1 text-xs" onClick={onMotionBatch} disabled={busy || motionBusy}>
-                {motionBusy ? "Armando…" : "Hacer en motion graphics"}
-              </Button>
-            )}
-          </div>
-        )}
+        <MoreActions extra={extra} onMotionBatch={onMotionBatch} busy={busy} motionBusy={motionBusy} />
       </div>
       {bulk}
       {approvedHooks.length === 0 && hooks.length > 0 && <Notice tone="warn">Aprobá primero algunos hooks: el meat y el CTA se escriben con el hook elegido como contexto para que sean coherentes.</Notice>}

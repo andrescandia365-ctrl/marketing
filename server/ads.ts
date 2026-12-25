@@ -216,7 +216,7 @@ export async function savePieceMedia(series: string, pieceId: string, kind: "ima
 }
 
 export async function removePieceMedia(series: string, file: string) {
-  const { path } = resolveFile(series, file);
+  const { path } = adsFile(series, file);
   await rm(path, { force: true });
 }
 
@@ -252,8 +252,8 @@ export async function savePieceRender(series: string, pieceId: string, data: Buf
 // Moves a cached render when a piece goes from one voice to several, or back. A missing file is ignored.
 export async function moveAdsFile(series: string, from: string, to: string): Promise<void> {
   if (from === to) return;
-  const src = resolveFile(series, from);
-  const dest = resolveFile(series, to);
+  const src = adsFile(series, from);
+  const dest = adsFile(series, to);
   try {
     await mkdir(join(dest.path, ".."), { recursive: true });
     await rename(src.path, dest.path);
@@ -337,7 +337,7 @@ export async function saveStaticsCsv(series: string, csv: string): Promise<strin
 }
 
 // Files live in known subfolders only: clips/x, media/x, piezas/x, estaticos/x, anuncios/<batch>/x.
-function resolveFile(series: string, file: string): { path: string; type: string } {
+export function adsFile(series: string, file: string): { path: string; type: string } {
   const parts = file.split("/");
   const ok =
     (parts.length === 2 && ["clips", "media", "piezas", "estaticos"].includes(parts[0]) && FILE.test(parts[1])) ||
@@ -346,19 +346,6 @@ function resolveFile(series: string, file: string): { path: string; type: string
   const name = parts[parts.length - 1];
   const e = name.split(".").pop()?.toLowerCase() ?? "";
   return { path: join(folder(series), ...parts), type: adsMediaType(name, TYPES[e] ?? "application/octet-stream") };
-}
-
-export async function readAdsFile(series: string, file: string): Promise<{ data: Buffer; type: string }> {
-  const { path, type } = resolveFile(series, file);
-  try {
-    return { data: await readFile(path), type };
-  } catch {
-    throw new AdsError("Ese archivo no existe.");
-  }
-}
-
-export function adsFolder(series: string): string {
-  return folder(series);
 }
 
 // ── Transcription ────────────────────────────────────────────────────────────────

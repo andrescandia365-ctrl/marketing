@@ -25,13 +25,6 @@ export function imageSaveLine(slot: string): string {
   return `Guardá la imagen como: ${slot}.png`;
 }
 
-// Appends the save line once. The studios do not use this on the text Grok reads: the name stays outside that text.
-export function withSlotLine(prompt: string, line: string): string {
-  const trimmed = prompt.replace(/\s+$/, "");
-  if (trimmed.endsWith(line)) return trimmed;
-  return trimmed ? `${trimmed}\n${line}` : line;
-}
-
 export type SlotParse =
   | { ok: true; pieceId: string; image: boolean; clip: number | null; element?: "e1" | "e2" | "e3" }
   | { ok: false; reason: "none" | "ambiguous" | "clips" };

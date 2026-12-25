@@ -2,7 +2,7 @@
 // beat grid from its stem, never from itself (idea 44).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fitKicks, synthDrumStem } from "../shared/clock.ts";
+import { fitKicks, synthDrumStem, wordClock } from "../shared/clock.ts";
 import { blankScene, timeScenes, type MotionScript } from "../shared/motion.ts";
 import { arrangeScenes, motionBeats, strongBeats, trackKicks } from "../src/lib/motionProject.ts";
 
@@ -54,4 +54,16 @@ test("the synthesized score keeps its own grid and bar starts", () => {
   assert.ok(Math.abs(beats[1] - 0.6) < 1e-9);
   assert.deepEqual(strongBeats(beats, "synth", null).slice(0, 3), [beats[0], beats[4], beats[8]]);
   assert.deepEqual(motionBeats(script, "none", null), []);
+});
+
+test("a long song keeps its words: the Reloj matches as many letters as the automatic sync", () => {
+  const lines = Array.from({ length: 90 }, (_, i) => `esta es la linea numero ${i} de una cancion larga`);
+  const words = lines.flatMap((l) => l.split(" "));
+  const heard = words.map((word, i) => ({ word, start: i * 0.3, end: i * 0.3 + 0.25 }));
+  const sung = words.join("").length;
+  assert.ok(sung * sung > 8_000_000, "longer than the Reloj used to match");
+  const clock = wordClock(lines.join("\n"), heard);
+  assert.equal(clock.unaligned.length, 0);
+  assert.ok(clock.ok, clock.gate);
+  assert.ok(Math.abs(clock.words[500].t! - heard[500].start) < 0.15);
 });

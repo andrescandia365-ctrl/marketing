@@ -26,7 +26,7 @@ import { voiceStemHelps } from "../../shared/demucs.ts";
 import { buildPlates } from "../../shared/plates.ts";
 import type { Brief, SeriesInfo } from "../../shared/schema.ts";
 import { api, projectFileUrl, type MediaFileRecord, type MediaRecord } from "../lib/api.ts";
-import { blobToDataUrl } from "../lib/files.ts";
+import { audioDuration, blobToDataUrl } from "../lib/files.ts";
 import { lyricPulse } from "../../shared/lyricPulse.ts";
 import { levelsFor, monoOf, wordLevels, wordSpans } from "../../shared/lyricAct.ts";
 import { decodeSong, songBeats } from "../lib/lyricRender.ts";
@@ -34,10 +34,11 @@ import { rasterSvg } from "../lib/svgSanitize.ts";
 import { ClockPanel } from "./ClockPanel.tsx";
 import { LyricElements } from "./LyricElements.tsx";
 import { LyricPlates } from "./LyricPlates.tsx";
-import { audioDuration, type AudioFile } from "./Audio.tsx";
+import type { AudioFile } from "./Audio.tsx";
 import { Button, Field, Notice, Segmented, Spinner, inputClass } from "./ui.tsx";
 import { MAX_CLIPS, VideoTab, type BgClip } from "./LyricVideoTab.tsx";
 import { TapSync, LineEditor } from "./LyricSync.tsx";
+import { message } from "../lib/text.ts";
 
 export type LyricOpen = { piece: LyricPiece; music: MediaFileRecord | null; media: Record<string, MediaRecord> };
 const LAYER_BASE = 200;
@@ -56,7 +57,6 @@ type Props = {
 };
 
 type Tab = "song" | "sync" | "clock" | "plates" | "elements" | "video";
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const clock = (t: number) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, "0")}`;
 
 function pieceMarkdown(piece: LyricPiece): string {

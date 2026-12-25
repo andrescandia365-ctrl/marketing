@@ -6,6 +6,7 @@
 import { z } from "zod";
 import { fenceAfter, openFence, unixLines } from "./fence.ts";
 import { MOVE_LABEL, pickMove } from "./moves.ts";
+import { noAccents } from "./text.ts";
 
 export const EPISODES_SECTION = "2.6";
 export const MOVES_SECTION = "2.5";
@@ -215,11 +216,7 @@ export function appendEpisode(md: string, entry: string): { text: string; n: num
 export type MoveTally = { name: string; episodes: number[]; inPlaybook: boolean; propose: boolean };
 
 const squash = (s: string) =>
-  s
-    .toLowerCase()
-    .replace(/^the\s+/, "")
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
+  noAccents(s.toLowerCase().replace(/^the\s+/, ""))
     .replace(/[^a-z0-9]/g, "");
 
 // How many logged episodes name each move. A move in REPEAT_MIN or more episodes that §2.5 does not have yet is a

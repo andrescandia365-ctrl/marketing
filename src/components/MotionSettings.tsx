@@ -12,7 +12,7 @@ import {
 } from "../../shared/motion.ts";
 import { WORLD_PLACES, WORLD_PLACE_LABEL } from "../../shared/world.ts";
 import type { Brief } from "../../shared/schema.ts";
-import { CopyButton } from "./ScriptView.tsx";
+import { CopyButton } from "./CopyButton.tsx";
 import { NarrationImport } from "./NarrationImport.tsx";
 import type { AudioFile } from "./Audio.tsx";
 import { Button, Field, Segmented, Spinner, inputClass } from "./ui.tsx";

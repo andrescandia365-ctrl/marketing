@@ -5,6 +5,7 @@ import { isMetaphorAsset } from "./metaphor.ts";
 import { clipText, videoAssetOf } from "./screenVideo.ts";
 import { z } from "zod";
 import { DISCLOSURE_TAG, MOTION_TEMPLATES, MOTION_TEMPLATE_LABEL, beyondNow, conceptIssues, flagBeyond, hostScenes, labelled, planCameras, sceneElements, timeScenes, tweakScene, type MotionScene, type MotionScript, type Spot } from "./motion.ts";
+import { fingerprint } from "./text.ts";
 
 export const CRITERIA = ["hook", "readability", "motion", "variety", "brand", "sync"] as const;
 export type Criterion = (typeof CRITERIA)[number];
@@ -153,13 +154,7 @@ export type QualityState = {
 // A short fingerprint of what the review looked at.
 export function qualityKey(scenes: MotionScene[], script: MotionScript, extra: string): string {
   // The tone changes the cuts and the sound, so a new tone needs a new look; the caption does not.
-  const text = JSON.stringify([scenes, script.music, script.tone ?? "warm", extra]);
-  let h = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) {
-    h ^= text.charCodeAt(i);
-    h = Math.imul(h, 0x01000193);
-  }
-  return (h >>> 0).toString(16);
+  return fingerprint(JSON.stringify([scenes, script.music, script.tone ?? "warm", extra]));
 }
 
 const CAMERA_WORDS = { push: "pushes in slowly", pull: "pulls back slowly", pan: "pans across", drift: "drifts a little" } as const;

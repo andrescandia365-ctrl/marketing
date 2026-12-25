@@ -8,12 +8,16 @@ import { join } from "node:path";
 const root = await mkdtemp(join(tmpdir(), "zip-proyectos-"));
 process.env.PROJECTS_DIR = root;
 const { createProject, saveMedia, saveState, getProject, listProjects } = await import("../server/projects.ts");
-const { readZip, writeZip, unsafePath, projectPathAllowed, unwrapFolder, exportProjectZip, importProjectZip, ZipWriter } = await import(
+const { readZip, unsafePath, projectPathAllowed, unwrapFolder, exportProjectZip, importProjectZip, ZipWriter } = await import(
   "../server/projectZip.ts"
 );
 
 test.after(() => rm(root, { recursive: true, force: true }));
 
+const writeZip = (files: { name: string; data: Uint8Array }[]) => {
+  const zip = new ZipWriter();
+  return Buffer.concat([...files.map((f) => zip.add(f)), zip.finish()]);
+};
 const bytes = (s: string) => new Uint8Array(Buffer.from(s));
 const PNG = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3, 4]);
 

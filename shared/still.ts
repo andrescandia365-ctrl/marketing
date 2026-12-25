@@ -24,6 +24,7 @@ import {
   type StillFit,
   type StillFormat,
 } from "./stillLayout.ts";
+import { noAccents } from "./text.ts";
 
 // ── Concept families (PLAYBOOK §3.2), each the Negative → Good frame inside one picture ─────────────────────────────
 export const STILL_FAMILIES = ["beforeAfter", "nightmare", "comparison", "benefit", "reasons", "offer", "press", "testimonial", "humor"] as const;
@@ -55,10 +56,7 @@ export const FAMILY_HOW: Record<StillFamily, string> = {
 export const PROOF_FAMILIES: readonly StillFamily[] = ["offer", "press", "testimonial"];
 
 const fold = (s: string) =>
-  s
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
+  noAccents(s.toLowerCase())
     .trim();
 
 // The family from a label, an id or the writer's words (Spanish or English). null when it names none.

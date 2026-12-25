@@ -1,11 +1,13 @@
 // "+ Personaje con hoja" / "+ Lugar con hoja": the AI writes a reference sheet (a grid of views, as in a character
 // turnaround) to make in the tool before any motion, so faces and places never drift. People are invented adults.
 import { useState } from "react";
+import { freeId, newMember, uniqueRef } from "../../shared/castRefs.ts";
 import type { Sheet, SheetTemplate } from "../../shared/schema.ts";
-import { castRef, seriesId as slug, type CastMember } from "../../shared/series.ts";
+import { seriesId as slug, type CastMember } from "../../shared/series.ts";
 import { api } from "../lib/api.ts";
-import { CopyButton } from "./ScriptView.tsx";
+import { CopyButton } from "./CopyButton.tsx";
 import { Button, Field, Notice, Segmented, Spinner, inputClass } from "./ui.tsx";
+import { message } from "../lib/text.ts";
 
 const PERSON_FIELDS = ["nombre", "pelo", "piel y cara", "contextura", "ropa", "accesorios", "actitud", "papel en la serie"];
 const PLACE_FIELDS = ["nombre", "qué es", "detalles fijos", "luz"];
@@ -51,7 +53,7 @@ export function SheetBuilder({ seriesId, place, cast, member, onAdd, onClose }: 
     try {
       setSheet(await api.sheet(seriesId, template, details, age));
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(message(e));
     } finally {
       setBusy(false);
     }
@@ -71,25 +73,16 @@ export function SheetBuilder({ seriesId, place, cast, member, onAdd, onClose }: 
       return;
     }
     const name = (details.nombre?.trim() || sheet.name).slice(0, 60);
-    let id = slug(name);
-    for (let n = 2; cast.some((m) => m.id === id); n++) id = `${slug(name)}-${n}`;
-    let ref = castRef(name);
-    const taken = new Set(cast.map((m) => m.ref.toLowerCase()));
-    for (let n = 2; taken.has(ref.toLowerCase()); n++) ref = `${castRef(name)}${n}`;
-    onAdd({
-      id,
+    onAdd(newMember({
+      id: freeId(slug(name), cast),
       name,
-      ref,
+      ref: uniqueRef(name, cast),
       kind: place ? "place" : "character",
       identity: sheet.identity.slice(0, 600),
       note: (details["papel en la serie"] ?? "").slice(0, 600),
-      image: "",
       sheet: sheet.sheetPrompt.slice(0, 6000),
-      puppet: { layers: [] },
-      rig: { file: "", clips: { idle: "", walk: "", turnL: "", turnR: "", point: "" } },
-      refs: [],
       views: keepViews(sheet),
-    });
+    }));
     onClose();
   }
 

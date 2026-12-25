@@ -19,6 +19,8 @@ import {
 } from "../../shared/audio.ts";
 import { SHOT_LENGTHS, type Character, type Shot } from "../../shared/schema.ts";
 import { Button, Spinner, inputClass } from "./ui.tsx";
+import { message } from "../lib/text.ts";
+import { CopyButton } from "./CopyButton.tsx";
 
 export type AudioFile = { url: string; blob: Blob; name: string; duration: number };
 
@@ -52,13 +54,6 @@ export function SpeakButton({ text, lang, label = "Escuchar" }: { text: string; 
       {speaking ? "■ Parar" : `🔊 ${label}`}
     </button>
   );
-}
-
-// Duration of an audio file. Decoding is the reliable way: browser recordings often carry no duration.
-export async function audioDuration(blob: Blob): Promise<number> {
-  const ctx = new OfflineAudioContext(1, 1, 44100);
-  const buffer = await ctx.decodeAudioData(await blob.arrayBuffer());
-  return buffer.duration;
 }
 
 // Records the microphone while showing the line to read.
@@ -212,7 +207,7 @@ export function VoiceRow(props: VoiceRowProps) {
     try {
       await work();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(message(e));
     } finally {
       setBusy(false);
     }
@@ -249,7 +244,10 @@ export function VoiceRow(props: VoiceRowProps) {
             clips" en Mantener.
           </span>
           {/* A continuous take's director's prompt already scripts its dialogue. */}
-          <CopyPrompt
+          <CopyButton
+            variant="secondary"
+            className="px-3 py-1 text-xs"
+            idle="Copiar prompt de video con voz"
             text={
               shot.timeline?.length
                 ? clipPrompt(audio, shot, index)
@@ -354,24 +352,6 @@ export function VoiceRow(props: VoiceRowProps) {
       </div>
       {error && <p className="text-xs text-neg">{error}</p>}
     </div>
-  );
-}
-
-function CopyPrompt({ text }: { text: string }) {
-  const [done, setDone] = useState(false);
-  return (
-    <Button
-      variant="secondary"
-      className="px-3 py-1 text-xs"
-      onClick={async () => {
-        await navigator.clipboard.writeText(text).catch(() => undefined);
-        setDone(true);
-        setTimeout(() => setDone(false), 1500);
-      }}
-      title={text}
-    >
-      {done ? "Copiado ✓" : "Copiar prompt de video con voz"}
-    </Button>
   );
 }
 
