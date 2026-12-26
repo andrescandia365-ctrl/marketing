@@ -72,10 +72,13 @@ paths:
 - `readingIssues` blocks rendering when a line stays on screen less than ~0.3 s per word.
 - Effects come from `public/sfx` (CC0, credited in CREDITOS.md) or are synthesized; `soundHits` puts them at the start
   of each motion, first and last of a sequence only. The `type` template types the title into a field with key sounds.
-- The script's `tone` (from brief.tone) sets the cut (`cutPush`: dry hard cut, warm 0.38 s push, absurdist 0.2 s), the
-  effects (dry: no whoosh or pops) and the music bed (`TONE_BED`); its `caption` is the share text. The cuts into the
-  product and the logo go to `strongBeats` (the synth's bar starts, or the downbeats of the track's drums stem) only
-  when `readingIssues` and `quietGaps` do not get worse.
+- The script's `tone` (from brief.tone until the person picks one in the studio; another script, a note and the review
+  are then asked with it, `asking` in MotionStudio) sets the cut (`cutPush`: dry hard cut, warm 0.38 s push, absurdist
+  0.2 s), the effects (dry: no whoosh or pops) and the music bed (`TONE_BED`); its `caption` is the share text. The cuts
+  into the product and the logo go to `strongBeats` (the synth's bar starts, or the downbeats of the track's drums stem)
+  only when `readingIssues` and `quietGaps` do not get worse.
+- On a funnel floor, how long the scenes last and how many there are comes from the floor and the tone
+  (`shared/floorPace.ts`, see `hook-and-funnel.md`), and `motionPace` says what goes against it, without blocking.
 - An explainer's own track gets its beat grid only from its drums stem (`piece.kickGrid` from `trackKicks` = `fitKicks`:
   a stem the person uploads, or Demucs through `PUT /api/motion/kicks`); with no stem it has no grid and nothing snaps,
   never peaks off the track.

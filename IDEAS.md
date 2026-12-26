@@ -4,6 +4,7 @@ Lista de ideas que fueron saliendo. Se construyen solo con "go"; cada título di
 Cada idea dice de dónde salió y qué falta saber antes de hacerla.
 
 ## Construido
+- **Tono y ritmo por piso del embudo (25 Dic 2026, idea 83):** Descubrir va suelto y rápido, Considerar cálido y con tiempo para leer, Decidir tranquilo y directo. Cada pedido a la IA lleva lo de su piso, los explicativos ajustan cuántas escenas y de qué largo, y la app avisa, sin frenar, cuando la pieza va a contramano. La voz de la marca sigue siendo la que elegís.
 - **Más liviana y más simple (24 Dic 2026, idea 82):** las mismas pantallas y los mismos videos, con menos trabajo por detrás. El render final tarda cerca de un tercio, Publicidad abre sin bajar los clips de la campaña, cada pantalla descarga menos, los pedidos a Claude son más chicos y lo que se repite se cobra como relectura. El código repetido quedó en un solo lugar y las notas del proyecto (`CLAUDE.md`), partidas por tema.
 - **Toda la app sin clave (16 Dic 2026, idea 81):** los 11 pedidos a la IA que todavía pedían clave también tienen el recuadro «Con claude.ai»; los que miran imágenes dicen cuáles adjuntar y en qué orden. Lo que un chat no puede hacer (generar voz, escuchar audio) dice qué hacer en su lugar.
 - **Lista para producir en Ubuntu (12 Dic 2026, idea 80):** `bash iniciar.sh --produccion` arma la app y la abre, `--acceso` la deja en el menú de aplicaciones; el render final encuentra el Chromium de Ubuntu, la app responde solo a tu compu y «Generar la imagen» por API llega a Imagen fija, Estáticos y las metáforas.
@@ -527,6 +528,20 @@ las rutas locales (Modelos, marca desde la web) solo respondan a la app en esta 
   4. ¿Por cuál empezamos?
 - **Respuestas (4 Oct 2026):** 1, los dos (A y B); 2, A y B; 3, por toma. Falta el "go".
 - **Orden propuesto:** 40 (sin narrador) → 39 A y B (ElevenLabs) → 38 (sonido por toma) → 37 A y B (storyboard dibujado). Los tres primeros tocan la voz y el sonido, así que van juntos.
+
+### 83. Tono y ritmo por piso del embudo (25 Dic 2026) — **Construido**
+- **De dónde salió:** preguntaste si el tono y el ritmo cambiaban en cada parte del embudo. No cambiaban: el piso solo decidía a quién le habla, los ángulos, el llamado, el largo y la prueba. «Sí» a hacerlo en contenido y en Publicidad.
+- **Qué pide cada piso:**
+  - **Descubrir:** suelto, humor y exageración sobre el problema; 2 o 3 planos en los primeros 5 segundos y escala sin pausa; lo que más pesa es el dolor.
+  - **Considerar:** cálido y claro; 2 planos y después una cosa por vez, con tiempo para leer; lo que más pesa es el producto en uso.
+  - **Decidir:** tranquilo y directo, sin chistes sobre la oferta; una línea del dolor y enseguida el producto o la prueba; pocas escenas, con aire, y el llamado queda 3 segundos o más.
+- **La voz de la marca no cambia:** Seco, Cálido o Absurdo es lo que elegís vos; el piso cambia cuánto se nota.
+- **Dónde se ve:** debajo del embudo dice el tono y el ritmo del piso elegido. En la historia, el storyboard y el explicativo aparece «Ritmo de Descubrir» (o el que sea) con los avisos, y «Pasar a la nota» los suma a la nota del director. En Publicidad, una pieza de Decidir avisa si va apurada. En «Mapa de la pieza», en Descubrir un bache se marca desde los 6 segundos.
+- **Explicativos:** el largo de cada escena sale del piso y del tono juntos (Cálido: de 2 a 4 s en Descubrir, de 3,5 a 5,5 en Considerar, de 4 a 6 en Decidir), y la revisión de calidad lo tiene en cuenta.
+- **En qué se basa:** el [playbook ABCD de Google](https://thinkwithgoogle.com/_qs/documents/8472/ABCD_Complete_V7b_HR_1.pdf), hecho con Ipsos sobre 5.000 anuncios de YouTube (fines de 2018): dos o más planos en los primeros 5 segundos van con que te recuerden y te consideren, y si buscás la acción, el mensaje es la oferta y el llamado. Su [guía de referencia](https://services.google.com/fh/files/misc/youtube_google_abcd_reference_guide_en.pdf): contar algo útil dentro de una buena historia va con descubrir y considerar. [IPA](https://ipa.co.uk/media/14463/long_and_short_of_it_presentation_final_030424.pdf) (996 campañas): lo racional vende rápido y se apaga rápido; lo emocional construye marca de a poco. Son datos de publicidad y son correlaciones. El resto (los segundos por escena, cuánto pesa cada parte) es criterio de la casa `[INF]`, para probar con tus métricas.
+- **De paso:** en un explicativo, si cambiás el Tono en sus ajustes, ahora la IA lo usa en otro guion, en la nota del director y en la revisión. Antes seguía con el del brief.
+- **Sin piso, todo sigue igual:** los pedidos a la IA quedan palabra por palabra como antes, salvo ese Tono elegido a mano.
+- **No probado:** cómo escribe la IA con esto (acá no hay clave), y si Grok obedece «whip pan» o «snap zoom» dentro de un clip de 6 segundos.
 
 ### 82. Más liviana y más simple (24 Dic 2026) — **Construido**
 - **De dónde salió:** pediste revisar todo el proyecto, simplificar y optimizar. No se sacó ni cambió ninguna función.

@@ -67,6 +67,17 @@ export function EmbudoPicker({ value, onPick, showExact = false }: { value?: str
           );
         })}
       </div>
+      {active && (
+        <div className="mx-auto max-w-md space-y-0.5 text-xs text-muted">
+          <p>
+            <b className="text-ink">Tono:</b> {FLOOR_INFO[active].tone}
+          </p>
+          <p>
+            <b className="text-ink">Ritmo:</b> {FLOOR_INFO[active].pace}
+          </p>
+          <p>La voz de la marca sigue siendo la que elegís en «Tono»: el piso cambia cuánto se nota.</p>
+        </div>
+      )}
       {showExact && (
         <div>
           <button

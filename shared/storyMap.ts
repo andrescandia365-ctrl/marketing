@@ -33,7 +33,8 @@ function placeQuote(rows: MapRow[], text: string, from = 0): number {
   return -1;
 }
 
-export function storyMap(story: Pick<Story, "topics" | "loops" | "callbacks" | "runner">): StoryMap {
+// `gapSeconds`: from how long a stretch with nothing new is a bache (shorter on the funnel's top floor, STORY_QUIET).
+export function storyMap(story: Pick<Story, "topics" | "loops" | "callbacks" | "runner">, gapSeconds = GAP_SECONDS): StoryMap {
   const rows: MapRow[] = [];
   let t = 0;
   story.topics.forEach((topic, ti) =>
@@ -86,16 +87,16 @@ export function storyMap(story: Pick<Story, "topics" | "loops" | "callbacks" | "
   }
 
   // A gap: from the end of the row with the last thing that happened to the start of the next row with one, when that
-  // is longer than GAP_SECONDS. The piece's last stretch counts up to its end.
+  // is longer than gapSeconds. The piece's last stretch counts up to its end.
   const gaps: MapGap[] = [];
   let lastAt = 0;
   let lastRow = 0;
   rows.forEach((r, i) => {
     if (!r.marks.length) return;
-    if (i > 0 && r.start - lastAt > GAP_SECONDS) gaps.push({ from: lastAt, to: r.start, afterRow: lastRow });
+    if (i > 0 && r.start - lastAt > gapSeconds) gaps.push({ from: lastAt, to: r.start, afterRow: lastRow });
     lastAt = r.end;
     lastRow = i;
   });
-  if (t - lastAt > GAP_SECONDS) gaps.push({ from: lastAt, to: t, afterRow: lastRow });
+  if (t - lastAt > gapSeconds) gaps.push({ from: lastAt, to: t, afterRow: lastRow });
   return { rows, total: t, gaps, unplaced };
 }

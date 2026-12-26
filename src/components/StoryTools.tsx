@@ -5,6 +5,8 @@
 //   how long each one takes (shared/tableRead.ts, src/lib/speech.ts). Free; nothing is recorded.
 import { useEffect, useRef, useState } from "react";
 import type { Story } from "../../shared/schema.ts";
+import { STORY_QUIET } from "../../shared/floorPace.ts";
+import { isFloor } from "../../shared/funnel.ts";
 import { GAP_SECONDS, storyMap } from "../../shared/storyMap.ts";
 import { castVoices, readVerdict } from "../../shared/tableRead.ts";
 import { spanishVoices } from "../../shared/speech.ts";
@@ -25,8 +27,9 @@ const MARK_TEXT: Record<string, string> = {
   boton: "text-ink",
 };
 
-export function StoryMapView({ story }: { story: Story }) {
-  const map = storyMap(story);
+export function StoryMapView({ story, floor }: { story: Story; floor?: string | null }) {
+  const gap = isFloor(floor) ? STORY_QUIET[floor] : GAP_SECONDS;
+  const map = storyMap(story, gap);
   const names = Object.fromEntries(story.characters.map((c) => [c.id, c.name]));
   if (!map.rows.length) return null;
   const pct = (s: number) => `${(s / map.total) * 100}%`;
@@ -36,7 +39,7 @@ export function StoryMapView({ story }: { story: Story }) {
         Mapa de la pieza · {formatTime(map.total)} · {map.gaps.length ? `${map.gaps.length} ${map.gaps.length === 1 ? "bache" : "baches"}` : "sin baches"}
       </summary>
       <p className="mt-2 text-xs text-muted">
-        Al ritmo de lectura (2,5 palabras por segundo). Un bache es un tramo de más de {GAP_SECONDS} s sin nada nuevo: ni una pregunta que se abre o se
+        Al ritmo de lectura (2,5 palabras por segundo). Un bache es un tramo de más de {gap} s sin nada nuevo: ni una pregunta que se abre o se
         cierra, ni un escalón de la escalada, ni un callback, ni el corredor, ni un giro. Ahí la gente se va; afilá una línea o pedí una nota.
       </p>
       <div className="relative mt-3 h-6 overflow-hidden rounded bg-paper" aria-label="Línea de tiempo">

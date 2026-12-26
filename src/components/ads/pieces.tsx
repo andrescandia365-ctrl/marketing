@@ -21,6 +21,7 @@ import { tagFloor } from "../../../shared/funnel.ts";
 import type { ElementSet, HookElement } from "../../../shared/hookElements.ts";
 import { NO_VOICE_KEY } from "../../../shared/noKey.ts";
 import type { PieceMediaState, VoiceClip } from "../../lib/adsMedia.ts";
+import { adPace } from "../../../shared/floorPace.ts";
 
 const LEVEL_CHIP: Record<Level, string> = {
   1: "bg-neg-soft text-neg border-neg/40",
@@ -514,6 +515,11 @@ export function PieceCard({
           <button type="button" className="font-semibold underline" onClick={() => onDismissNotice?.(n.id)}>
             No es un problema
           </button>
+        </p>
+      ))}
+      {adPace(piece, wordsFor(piece.seconds)).map((n) => (
+        <p key={n.id} className="mt-2 text-xs text-muted">
+          {n.text} <span className="italic">Es un aviso: no frena nada.</span>
         </p>
       ))}
       {piece.kind === "cta" && !editing && (

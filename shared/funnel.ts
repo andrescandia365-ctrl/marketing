@@ -15,6 +15,9 @@ export type FloorInfo = {
   cta: string;
   seconds: number;
   range: string;
+  // How a piece of this floor sounds and moves, as the person reads it. The writer's version is FLOOR_FEEL.
+  tone: string;
+  pace: string;
 };
 
 export const FLOOR_INFO: Record<Floor, FloorInfo> = {
@@ -28,6 +31,8 @@ export const FLOOR_INFO: Record<Floor, FloorInfo> = {
     cta: "seguir, guardar o compartir",
     seconds: 45,
     range: "30 a 60 s",
+    tone: "Suelto: humor y exageración sobre el problema.",
+    pace: "Arranca rápido, con 2 o 3 planos en los primeros 5 segundos, y escala sin pausa. Lo que más pesa es el dolor.",
   },
   medio: {
     id: "medio",
@@ -39,6 +44,8 @@ export const FLOOR_INFO: Record<Floor, FloorInfo> = {
     cta: "ver cómo funciona o guardar",
     seconds: 45,
     range: "30 a 60 s",
+    tone: "Cálido y claro: muestra cómo funciona.",
+    pace: "Arranca con 2 planos y después baja: una cosa por vez, con tiempo para leer. Lo que más pesa es el producto en uso.",
   },
   abajo: {
     id: "abajo",
@@ -50,6 +57,37 @@ export const FLOOR_INFO: Record<Floor, FloorInfo> = {
     cta: "probar, comprar o escribir",
     seconds: 15,
     range: "15 s",
+    tone: "Tranquilo y directo, sin chistes sobre la oferta.",
+    pace: "El dolor en una línea y enseguida el producto o la prueba. Pocas escenas, con aire, y el llamado queda 3 segundos o más.",
+  },
+};
+
+// The same, for the writer: how strong the brand's voice comes out, how the piece opens, how fast it goes and what takes
+// most of it. The voice itself (dry, warm, absurdist) is always the person's. Where it comes from: two or more shots in
+// the first 5 seconds, and something useful told through a story, go with awareness and consideration; for action the
+// message is the offer and the call (Google's ABCD playbook and guide: 5,000 YouTube ads, with Ipsos, 2018). Emotion
+// builds the brand slowly, reasons sell fast and fade fast (IPA, 996 campaigns). Those are ads and correlations; the rest
+// is the house's own judgement, to test with the metrics.
+const INSIDE_THE_SHOT =
+  "A storyboard's clip cannot be shorter than its tool allows, so there the change happens inside the first shot, the shortest one: its one camera move is a quick jump to a second detail (whip pan to, snap zoom to).";
+const FLOOR_FEEL: Record<Floor, { tone: string; opening: string; rhythm: string; weight: string }> = {
+  arriba: {
+    tone: "loose and playful: humor and exaggeration aimed at the problem, a surprise early on, and one sincere line before the relief.",
+    opening: `two or three different shots within the first 5 seconds, with a person or the problem itself on screen from the first frame. ${INSIDE_THE_SHOT}`,
+    rhythm: "quick. Each step of the escalation comes right after the last one, something new about every 2 seconds, short lines with little air between them.",
+    weight: "the pain takes about half of the piece; the product comes late and stays short.",
+  },
+  medio: {
+    tone: "warm and clear, like someone showing a friend how it works; a light joke at most, never about the product.",
+    opening: `two different shots within the first 5 seconds, and then it slows down. ${INSIDE_THE_SHOT}`,
+    rhythm: "one idea at a time, held long enough to read it and to see it happen; something new every 3 to 4 seconds.",
+    weight: "the product in use (entry, key action, result) takes about half of the piece; the pain is short and only sets up what gets fixed.",
+  },
+  abajo: {
+    tone: "calm and direct. A joke may open, about the problem; none about the offer, the price or the proof.",
+    opening: "one short line of the pain, then the product or the confirmed proof within the first seconds.",
+    rhythm: "few scenes, calm, one claim each; the spoken lines leave air, about a fifth fewer words than the time allows. The call stays on screen 3 seconds or more and says what to do, how and when.",
+    weight: "the proof and the call take about half of the piece; the pain takes a line or two, with no escalation.",
   },
 };
 
@@ -191,19 +229,28 @@ export function funnelBlock(floor: Floor): string {
     floor === "abajo"
       ? "This floor is only with a real offer or a confirmed proof already in the materials. Do not invent a price, a discount or a deadline."
       : "Do not ask them to buy. Do not invent a price, a discount or a deadline.";
+  const feel = FLOOR_FEEL[floor];
   return [
-    `Funnel floor: ${floor} (${info.label}).`,
-    `It covers awareness levels ${levels}.`,
-    `Purpose: ${info.purpose}`,
-    `Lean hooks toward angles ${info.angles.join(", ")} and formulas ${info.formulas.join(", ")}. Other angles and formulas stay available.`,
-    `The story's Button and the explainer's caption use this kind of call: ${info.cta}.`,
-    `Suggested length for an ad is ${info.seconds} s (${info.range}). An explainer uses about that length. A story stays a short and does not become an episode. A still is one picture. Do not change a length the person already chose.`,
-    floor === "abajo"
-      ? "Proof: at least one confirmed proof or a real offer already in the materials. If neither is there, do not invent one."
-      : "Proof: do not treat an unconfirmed claim as real.",
-    sell,
-    `Each variant's awareness level is one of ${levels}.`,
-  ].join(" ");
+    [
+      `Funnel floor: ${floor} (${info.label}).`,
+      `It covers awareness levels ${levels}.`,
+      `Purpose: ${info.purpose}`,
+      `Lean hooks toward angles ${info.angles.join(", ")} and formulas ${info.formulas.join(", ")}. Other angles and formulas stay available.`,
+      `The story's Button and the explainer's caption use this kind of call: ${info.cta}.`,
+      `Suggested length for an ad is ${info.seconds} s (${info.range}). An explainer uses about that length. A story stays a short and does not become an episode. A still is one picture. Do not change a length the person already chose.`,
+      floor === "abajo"
+        ? "Proof: at least one confirmed proof or a real offer already in the materials. If neither is there, do not invent one."
+        : "Proof: do not treat an unconfirmed claim as real.",
+      sell,
+      `Each variant's awareness level is one of ${levels}.`,
+    ].join(" "),
+    "Tone and pace of this floor. Where they differ from the general rules of a story, these win; the three beats (the pain, one sincere line, the relief), the hard limits and the labels stay. The brand's voice is still the one in the brief or the offer: the floor only sets how strong it comes out.",
+    `- Tone: ${feel.tone}`,
+    `- Opening: ${feel.opening}`,
+    `- Rhythm: ${feel.rhythm}`,
+    `- Weight: ${feel.weight}`,
+    "In an ad the hook is the opening, the meat carries the rhythm and the CTA is the call. A still has no rhythm: the tone and the weight go into its one picture and its words.",
+  ].join("\n");
 }
 
 export type FloorCounts = Record<Floor, number>;

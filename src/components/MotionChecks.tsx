@@ -18,6 +18,8 @@ import {
 import type { Selection } from "./MotionTimeline.tsx";
 import type { CodeIssue } from "../lib/codeSandbox.ts";
 import { Button } from "./ui.tsx";
+import { type PaceNote } from "../../shared/floorPace.ts";
+import { PaceNotes } from "./PaceNotes.tsx";
 
 type Props = {
   scenes: MotionScene[];
@@ -40,9 +42,13 @@ type Props = {
   // "Escenas metáfora": scenes still waiting for their picture from Grok (they block the render).
   openMetaphor?: MetaphorIssue[];
   openFunnel?: { id: string; label: string; detail: string }[];
+  // The funnel floor's own pace (shared/floorPace.ts): notices, they block nothing.
+  floor?: string | null;
+  pace?: PaceNote[];
+  onPaceNote?: (text: string) => void;
 };
 
-export function MotionChecks({ scenes, piece, set, seek, setSelected, updateScene, openReading, openFigures, openConcepts, openGaps, gapKey, posterRef, posterT, timeRef, vertical, openCode = [], openMetaphor = [], openFunnel = [] }: Props) {
+export function MotionChecks({ scenes, piece, set, seek, setSelected, updateScene, openReading, openFigures, openConcepts, openGaps, gapKey, posterRef, posterT, timeRef, vertical, openCode = [], openMetaphor = [], openFunnel = [], floor, pace = [], onPaceNote }: Props) {
   // A problem's line: clicking it opens the scene at the moment that shows it.
   const link = (sceneId: string, key: string | null, at: (scene: TimedScene) => number, text: ReactNode) => (
     <button
@@ -228,6 +234,8 @@ export function MotionChecks({ scenes, piece, set, seek, setSelected, updateScen
           </ul>
         </div>
       )}
+
+      {onPaceNote && <PaceNotes floor={floor} notes={pace} onNote={onPaceNote} onAt={seek} />}
 
       <div className={`rounded-xl border p-3 text-sm ${openGaps.length ? "border-neg/40 bg-neg-soft" : "border-good/30 bg-good-soft"}`}>
         {openGaps.length ? (

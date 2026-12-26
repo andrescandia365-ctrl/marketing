@@ -11,7 +11,7 @@ import { ClaudeHandoff, type Handoff } from "./ClaudeHandoff.tsx";
 import { Button, PieceTitle, ROLE_TEXT, Segmented, Spinner, inputClass } from "./ui.tsx";
 import { HookElementsPanel } from "./HookElementsPanel.tsx";
 import { commitHookElements, elementSetup, undoElementEdits, type ElementPromptEdit, type HookElement } from "../../shared/hookElements.ts";
-import { message } from "../lib/text.ts";
+import { message, withLine } from "../lib/text.ts";
 import { useCopied } from "./CopyButton.tsx";
 import { loadImage } from "../lib/files.ts";
 
@@ -45,6 +45,8 @@ type Props = {
 const BAR = { negative: "bg-neg", touching: "bg-touch", good: "bg-good" };
 // The beat colours and the action warning live in shotBits.tsx (light: production uses them without the renderer).
 import { ActionWarning, BEAT_EDGE } from "./shotBits.tsx";
+import { boardPace } from "../../shared/floorPace.ts";
+import { PaceNotes } from "./PaceNotes.tsx";
 export { ActionWarning, BEAT_EDGE };
 
 type Look = {
@@ -582,6 +584,8 @@ export function BoardView({ story, board, round, busy, problems, dismissed, look
       </ol>
 
       {playing && <Playback shots={shots} images={frameImages} sketches={frameSketches} speakers={speakers} look={look} onClose={() => setPlaying(false)} />}
+
+      <PaceNotes floor={funnel} notes={boardPace(board, funnel)} onNote={(text) => setNote((n) => withLine(n, text))} />
 
       <ChecksPanel
         problems={problems}
